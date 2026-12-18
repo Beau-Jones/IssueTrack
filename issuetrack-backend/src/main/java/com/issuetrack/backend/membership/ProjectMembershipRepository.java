@@ -1,4 +1,8 @@
+
 package com.issuetrack.backend.membership;
 
-public interface ProjectMembershipRepository {
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ProjectMembershipRepository
+        extends JpaRepository<ProjectMembership, Long> {
 }

@@ -1,4 +1,7 @@
+
 package com.issuetrack.backend.membership;
 
-public class MembershipRole {
+public enum MembershipRole {
+    OWNER,
+    MEMBER
 }
