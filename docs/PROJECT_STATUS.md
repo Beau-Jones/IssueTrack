@@ -1,10 +1,11 @@
 # IssueTrack — Project Status and Handoff
 
-**Last updated:** December 18, 2026  
-**Branch:** `main`  
-**Latest verified commit:** `8aea408` — `Implement session-based authentication and integration tests`  
-**Working tree at checkpoint:** clean  
-**Last full build:** `./mvnw.cmd clean verify` — 10 tests passed, 0 failures/errors; Spring Boot JAR built successfully.
+- **Last updated:** December 18, 2026
+- **Branch:** `main`
+- **Latest committed checkpoint:** `5d5b332` — `Add project status documentation and development roadmap`
+- **Pending milestone:** authenticated project creation and automatic OWNER assignment (tested, not yet committed)
+- **Working tree:** project-creation changes awaiting a milestone commit
+- **Last full build:** `.\mvnw.cmd clean verify` — **14 tests passed**, 0 failures/errors; Spring Boot JAR built successfully.
 
 > This is a maintained handoff note, not a substitute for the code. When implementation and this file disagree, inspect the repository and update this file.
 
@@ -77,14 +78,24 @@ Java entities and Spring Data repositories exist for `User`, `Project`, and `Pro
 - HTTP Basic was removed in favor of session-based authentication. Other endpoints require an authenticated user by default.
 - Intended frontend uses an HTTP-only session cookie; CSRF is distinct from preventing session theft. Production cookie/HTTPS configuration and cross-origin arrangements remain future concerns.
 
-### Automated tests — last verified 10 passing
+### Authenticated project creation — implemented, pending commit
+
+- `POST /api/projects` requires an authenticated session and CSRF token.
+- `CreateProjectRequest` validates a required project name (maximum 150 characters) and optional description (maximum 2,000 characters).
+- `ProjectController` obtains the creator's email from Spring Security's authenticated identity, **not** from client-supplied project ownership data.
+- `ProjectCreationService` finds the user, saves the `Project`, and saves their `ProjectMembership` with `OWNER` role in a single `@Transactional` service operation.
+- Successful creation returns HTTP 201 with project `id`, `name`, and `description`.
+- Rollback on unexpected runtime failures is provided by Spring transaction management, but no dedicated injected-failure rollback test has been written; that test was deliberately deferred.
+
+### Automated tests — last verified 14 passing
 
 - `IssuetrackBackendApplicationTests`: 1 startup/context test.
 - `ProjectMembershipRepositoryTest`: 1 relational persistence test.
 - `RegistrationIntegrationTest`: 4 tests for successful creation and hashing, invalid inputs, duplicate email, and oversized password.
 - `LoginIntegrationTest`: 4 tests for successful login, failed password, missing CSRF, and unauthenticated protected-route access. The successful-login test additionally verifies reuse of the authenticated session, `/api/auth/me`, logout, and session invalidation.
+- `ProjectCreationIntegrationTest`: 4 tests covering successful creation and actual database OWNER relationship, unauthenticated access rejected (401), CSRF protection (403), and invalid name validation (400).
 
-Tests run against `issuetrack_test`, not the regular development database. The existing tests passed `clean verify` before commit `8aea408`.
+Tests run against `issuetrack_test`, not the regular development database. The **full 14-test suite passed `.\mvnw.cmd clean verify` on December 18, 2026**; the backend JAR also built successfully. No project creation changes have yet been committed at this checkpoint.
 
 ## Milestone 1 — first end-to-end user workflow
 
@@ -95,20 +106,18 @@ Tests run against `issuetrack_test`, not the regular development database. The e
 | User, project, and membership persistence models | Complete |
 | Registration and database-backed authentication | Complete (backend) |
 | Project entity and repository | Complete |
-| Authenticated project creation endpoint | **Next** |
-| Automatically assign project creator `OWNER` membership | **Next** |
-| Project creation integration tests | Not started |
+| Authenticated project creation endpoint | Complete (backend; pending commit) |
+| Automatically assign project creator `OWNER` membership | Complete (backend; pending commit) |
+| Project creation integration tests | Complete (4 passing) |
 | Minimal React interface for registration/login/project creation | Not started |
 
-## Next implementation task: authenticated project creation
+## Next implementation task: commit project creation, then build minimal React frontend
 
-Implement `POST /api/projects` in small, tested increments:
-
-1. Review the existing `Project`, `ProjectMembership`, repositories, and constraints before modifying them.
-2. Add a service (e.g. `ProjectCreationService`) that identifies the authenticated user, creates a `Project`, and creates their `OWNER` membership **in one `@Transactional` operation**. Avoid trusting a user ID supplied in request JSON for ownership.
-3. Add a request DTO with sensible validation (e.g. project name and description), response DTO, and authenticated controller endpoint.
-4. Add integration tests against `issuetrack_test`: authenticated success + owner linkage; unauthenticated rejection; invalid input; rollback/constraints if relevant.
-5. Run the **entire** Maven test suite, check `git status` / staged diff / secret exclusions, and commit this coherent milestone.
+1. Review the pending project creation changes and update this status file to match the code.
+2. Stage backend and documentation changes; run `git diff --cached --check` and inspect the staged file list for credentials or other unwanted files. Commit the milestone, then verify `git status` is clean and update the commit reference in this file at the next documentation checkpoint.
+3. Start the **minimal React + TypeScript interface** for registration, login, current-user display, and project creation. Keep the UI small and functional; do not build an elaborate design system yet.
+4. Carefully handle same-origin development routing (e.g. frontend dev proxy) and Spring Security session cookies/CSRF tokens; the login API currently expects **form-encoded** credentials, while project creation expects JSON.
+5. Exercise the full browser workflow: register → obtain CSRF → log in → create project → automatically become OWNER. Add appropriate frontend or integration tests as the interface takes shape.
 
 **Later roadmap:** project membership permissions and management; issue creation/editing/status/priority/assignee; issue viewing/filtering; comments; coherent React interface; focused testing, containerization/deployment, README/documentation. Avoid adding advanced workflow engines, notifications, integrations, or other Jira-scale features prematurely.
 
