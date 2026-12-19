@@ -2,7 +2,13 @@
 import { useState, type FormEvent } from 'react'
 import { createProject, type Project } from '../api/projects'
 
-export default function CreateProjectForm() {
+interface CreateProjectFormProps {
+    onProjectCreated: () => void
+}
+
+export default function CreateProjectForm({
+    onProjectCreated,
+}: CreateProjectFormProps) {
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
 
@@ -25,6 +31,7 @@ export default function CreateProjectForm() {
             })
 
             setCreatedProject(project)
+            onProjectCreated()
             setName('')
             setDescription('')
         } catch (err) {

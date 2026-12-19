@@ -4,6 +4,7 @@ import { getCurrentUser, logout } from './api/auth'
 import RegisterForm from './components/RegisterForm'
 import LoginForm from './components/LoginForm'
 import CreateProjectForm from './components/CreateProjectForm'
+import ProjectList from './components/ProjectList'
 
 function App() {
   const [currentUserEmail, setCurrentUserEmail] =
@@ -12,6 +13,7 @@ function App() {
   const [checkingSession, setCheckingSession] = useState(true)
   const [loggingOut, setLoggingOut] = useState(false)
   const [error, setError] = useState('')
+  const [projectListRefreshKey, setProjectListRefreshKey] = useState(0)
 
   // Check for an existing authenticated session when the app loads.
   useEffect(() => {
@@ -73,14 +75,22 @@ function App() {
               <h2>Welcome to IssueTrack</h2>
               <p>Logged in as: {currentUserEmail}</p>
 
-              <CreateProjectForm />
 
-              <button
-                  onClick={handleLogout}
-                  disabled={loggingOut}
-              >
-                {loggingOut ? 'Logging out...' : 'Log out'}
-              </button>
+                <ProjectList refreshKey={projectListRefreshKey} />
+
+                <CreateProjectForm
+                    onProjectCreated={() =>
+                        setProjectListRefreshKey((current) => current + 1)
+                    }
+                />
+
+                <button
+                    onClick={handleLogout}
+                    disabled={loggingOut}
+                >
+                    {loggingOut ? 'Logging out...' : 'Log out'}
+                </button>
+
             </section>
         ) : (
             <>

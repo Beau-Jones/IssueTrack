@@ -10,18 +10,25 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.GetMapping;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/projects")
 public class ProjectController {
 
     private final ProjectCreationService projectCreationService;
+    private final ProjectQueryService projectQueryService;
 
     public ProjectController(
-            ProjectCreationService projectCreationService) {
+            ProjectCreationService projectCreationService,
+            ProjectQueryService projectQueryService) {
 
         this.projectCreationService = projectCreationService;
+        this.projectQueryService = projectQueryService;
     }
+
 
     @PostMapping
     public ResponseEntity<CreateProjectResponse> createProject(
@@ -44,5 +51,22 @@ public class ProjectController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(response);
+    }
+
+    @GetMapping
+    public List<ProjectSummaryResponse> listProjects(
+            @CurrentSecurityContext(
+                    expression = "authentication"
+            ) Authentication authentication) {
+
+        return projectQueryService
+                .getProjectsForUser(authentication.getName())
+                .stream()
+                .map(project -> new ProjectSummaryResponse(
+                        project.getId(),
+                        project.getName(),
+                        project.getDescription()
+                ))
+                .toList();
     }
 }

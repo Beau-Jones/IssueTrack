@@ -33,3 +33,14 @@ export async function createProject(
 
     return response.json() as Promise<Project>
 }
+
+export async function getProjects(): Promise<Project[]> {
+    const response = await fetch('/api/projects')
+
+    if (!response.ok) {
+        throw new Error('Failed to load projects')
+    }
+
+    return response.json() as Promise<Project[]>
+}
+

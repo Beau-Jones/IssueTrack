@@ -1,8 +1,22 @@
 
 package com.issuetrack.backend.membership;
 
+import com.issuetrack.backend.project.Project;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ProjectMembershipRepository
         extends JpaRepository<ProjectMembership, Long> {
+
+    @Query("""
+        SELECT pm.project
+        FROM ProjectMembership pm
+        WHERE pm.user.email = :email
+        ORDER BY pm.project.id DESC
+        """)
+    List<Project> findProjectsForUser(@Param("email") String email);
+
 }
