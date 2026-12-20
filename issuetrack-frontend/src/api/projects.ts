@@ -44,3 +44,20 @@ export async function getProjects(): Promise<Project[]> {
     return response.json() as Promise<Project[]>
 }
 
+export async function getProject(id: string): Promise<Project> {
+    const response = await fetch(
+        `/api/projects/${encodeURIComponent(id)}`
+    )
+
+    if (response.status === 404) {
+        throw new Error('Project not found or access denied')
+    }
+
+    if (!response.ok) {
+        throw new Error('Failed to load project')
+    }
+
+    return response.json() as Promise<Project>
+}
+
+

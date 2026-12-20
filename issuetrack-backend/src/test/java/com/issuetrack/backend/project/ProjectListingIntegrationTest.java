@@ -77,4 +77,61 @@ class ProjectListingIntegrationTest {
                         .content(json))
                 .andExpect(status().isCreated());
     }
+
+    @Test
+    void memberCanRetrieveProjectDetails() throws Exception {
+        String email = "details-" + UUID.randomUUID() + "@example.com";
+        registerUser(email);
+
+        Project project = projectCreationService.createProject(
+                "Website Redesign",
+                "Track tasks and bugs",
+                email
+        );
+
+        mockMvc.perform(get("/api/projects/{id}", project.getId())
+                        .with(user(email)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id")
+                        .value(project.getId().intValue()))
+                .andExpect(jsonPath("$.name")
+                        .value("Website Redesign"))
+                .andExpect(jsonPath("$.description")
+                        .value("Track tasks and bugs"));
+    }
+
+    @Test
+    void nonMemberCannotRetrieveProject() throws Exception {
+        String alice = "alice-" + UUID.randomUUID() + "@example.com";
+        String bob = "bob-" + UUID.randomUUID() + "@example.com";
+
+        registerUser(alice);
+        registerUser(bob);
+
+        Project project = projectCreationService.createProject(
+                "Alice Private Project",
+                "Private work",
+                alice
+        );
+
+        mockMvc.perform(get("/api/projects/{id}", project.getId())
+                        .with(user(bob)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void nonexistentProjectReturnsNotFound() throws Exception {
+        String email = "missing-" + UUID.randomUUID() + "@example.com";
+        registerUser(email);
+
+        mockMvc.perform(get("/api/projects/{id}", Long.MAX_VALUE)
+                        .with(user(email)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void unauthenticatedUserCannotRetrieveProject() throws Exception {
+        mockMvc.perform(get("/api/projects/{id}", 1L))
+                .andExpect(status().isUnauthorized());
+    }
 }

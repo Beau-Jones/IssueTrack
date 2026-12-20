@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -68,5 +70,25 @@ public class ProjectController {
                         project.getDescription()
                 ))
                 .toList();
+    }
+
+    @GetMapping("/{id}")
+    public ProjectSummaryResponse getProject(
+            @PathVariable Long id,
+            @CurrentSecurityContext(expression = "authentication")
+            Authentication authentication) {
+
+        Project project = projectQueryService
+                .getProjectForUser(id, authentication.getName())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Project not found"
+                ));
+
+        return new ProjectSummaryResponse(
+                project.getId(),
+                project.getName(),
+                project.getDescription()
+        );
     }
 }

@@ -1,6 +1,6 @@
-
-import { useEffect, useState } from 'react'
-import { getProjects, type Project } from '../api/projects'
+import {useEffect, useState} from 'react'
+import {Link} from 'react-router'
+import {getProjects, type Project} from '../api/projects'
 
 interface ProjectListProps {
     refreshKey: number
@@ -10,10 +10,9 @@ export default function ProjectList({
                                         refreshKey,
                                     }: ProjectListProps) {
     const [projects, setProjects] = useState<Project[]>([])
-    const [selectedProject, setSelectedProject] =
-        useState<Project | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
+
 
     useEffect(() => {
         let cancelled = false
@@ -22,6 +21,7 @@ export default function ProjectList({
             .then((data) => {
                 if (!cancelled) {
                     setProjects(data)
+                    setError('')
                 }
             })
             .catch((err) => {
@@ -44,23 +44,6 @@ export default function ProjectList({
         }
     }, [refreshKey])
 
-    if (selectedProject) {
-        return (
-            <section>
-                <button
-                    type="button"
-                    onClick={() => setSelectedProject(null)}
-                >
-                    Back to projects
-                </button>
-
-                <h2>{selectedProject.name}</h2>
-                <p>Project ID: {selectedProject.id}</p>
-                <p>{selectedProject.description}</p>
-            </section>
-        )
-    }
-
     return (
         <section>
             <h2>Your projects</h2>
@@ -77,12 +60,9 @@ export default function ProjectList({
                 <ul>
                     {projects.map((project) => (
                         <li key={project.id}>
-                            <button
-                                type="button"
-                                onClick={() => setSelectedProject(project)}
-                            >
+                            <Link to={`/projects/${project.id}`}>
                                 {project.name}
-                            </button>
+                            </Link>
                         </li>
                     ))}
                 </ul>
