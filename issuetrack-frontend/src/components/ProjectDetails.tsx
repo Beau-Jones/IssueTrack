@@ -1,6 +1,9 @@
-import {useEffect, useState} from 'react'
-import {Link, useParams} from 'react-router'
-import {getProject, type Project} from '../api/projects'
+
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { getProject, type Project } from '../api/projects'
+import IssueList from './IssueList'
+import CreateIssueForm from './CreateIssueForm'
 
 interface ProjectLoadResult {
     id: string
@@ -9,8 +12,10 @@ interface ProjectLoadResult {
 }
 
 export default function ProjectDetails() {
-    const {id} = useParams()
+    const { id } = useParams()
+
     const [result, setResult] = useState<ProjectLoadResult | null>(null)
+    const [issueListRefreshKey, setIssueListRefreshKey] = useState(0)
 
     useEffect(() => {
         if (!id) return
@@ -20,7 +25,7 @@ export default function ProjectDetails() {
         getProject(id)
             .then((project) => {
                 if (!cancelled) {
-                    setResult({id, project, error: ''})
+                    setResult({ id, project, error: '' })
                 }
             })
             .catch((err) => {
@@ -57,6 +62,19 @@ export default function ProjectDetails() {
                     <h2>{currentResult.project.name}</h2>
                     <p>Project ID: {currentResult.project.id}</p>
                     <p>{currentResult.project.description}</p>
+
+                    <IssueList
+                        projectId={id}
+                        refreshKey={issueListRefreshKey}
+                    />
+
+                    <CreateIssueForm
+                        key={id}
+                        projectId={id}
+                        onIssueCreated={() =>
+                            setIssueListRefreshKey((current) => current + 1)
+                        }
+                    />
                 </>
             ) : null}
         </section>

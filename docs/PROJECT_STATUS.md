@@ -2,10 +2,10 @@
 
 - **Last updated:** December 19, 2026
 - **Branch:** `main`
-- **Latest confirmed milestone commit:** Milestone 2 — project listing/navigation **committed by the user** (commit hash not supplied here). Earlier known commit: `c9dca63` — `Implement initial React frontend and project creation workflow`.
-- **Current milestone:** **Milestone 2.5 — URL-based project navigation and individually authorized project details** implemented and manually verified; **not yet confirmed committed**.
-- **Last verified full backend build:** `.\mvnw.cmd clean verify` — user reports passing as part of final verification, with **21 tests**, 0 failures/errors. The explicit 21-test `mvnw.cmd test` result was shown December 19, 2026.
-- **Last verified frontend checks:** `npm run build` and `npm run lint` — user reports both passing after final changes.
+- **Latest confirmed commit:** `d916179` — `Implement URL-based project navigation and authorized project details` (Milestone 2.5). Previous: `fd2288f` (Milestone 2), `c9dca63` (initial frontend).
+- **Current milestone:** **Milestone 3 — Issue Creation and Retrieval** implemented end-to-end and manually verified; **not yet committed**. Includes Flyway V4, issue entity/enums, authenticated membership-authorized create/list endpoints, backend integration tests, and React issue form/list on project pages.
+- **Latest backend tests:** `.\mvnw.cmd test` — **31 tests passed**, 0 failures/errors (December 19, 2026). The last reported full `.\mvnw.cmd clean verify` completed for Milestone 2.5 (21 tests). **Run `clean verify` again before committing Milestone 3.**
+- **Frontend status:** issue API module and components previously passed build/lint checks during development; **all six final browser workflow checks passed** (December 19, 2026). **Rerun `npm run build` and `npm run lint` after the final ProjectDetails integration before committing.**
 
 > This is a maintained handoff note, not a substitute for the code. When implementation and this file disagree, inspect the repository and update this file.
 
@@ -74,7 +74,7 @@ npm run build
 npm run lint
 ```
 
-`issuetrack-backend/src/test/resources/application.properties` targets `jdbc:postgresql://localhost:5432/issuetrack_test`. Confirm this destination in Flyway/Hibernate startup output after changes to test configuration. Existing synchronous MockMvc integration tests use transactional rollback. **Frontend automated tests have not been added yet**; the current frontend workflow was tested manually in the browser, plus build/lint checks.
+`issuetrack-backend/src/test/resources/application.properties` targets `jdbc:postgresql://localhost:5432/issuetrack_test`. Confirm this destination in Flyway/Hibernate startup output after changes to test configuration. Integration tests use unique user emails to avoid collisions; confirm test-data cleanup/rollback behavior from the test source before assuming records are removed between runs. **Frontend automated tests have not been added yet**; the current frontend workflow was tested manually in the browser, plus build/lint checks.
 
 ## Database and existing domain model
 
@@ -83,8 +83,9 @@ Flyway migrations:
 1. `V1__create_users_table.sql`: users with email, display name, password hash, timestamp.
 2. `V2__create_projects_table.sql`: projects with name, description, timestamps, optional archival timestamp.
 3. `V3__create_project_memberships_table.sql`: membership links users and projects with `OWNER` / `MEMBER` role; uniqueness constraints, including one OWNER per project.
+4. `V4__create_issues_table.sql`: issue ID, project FK, title (<=200), optional description, status (`TODO`, `IN_PROGRESS`, `DONE`), priority (`LOW`, `MEDIUM`, `HIGH`), creator FK, creation timestamp. Database checks prevent blank titles / invalid status / priority; index on project_id. Flyway reported schema version 4 on December 19, 2026.
 
-Java entities and Spring Data repositories exist for `User`, `Project`, and `ProjectMembership`. `UserRepository` exposes `existsByEmail(String)` and `findByEmail(String)`.
+Java entities and Spring Data repositories exist for `User`, `Project`, `ProjectMembership`, and `Issue`. `UserRepository` exposes `existsByEmail(String)` and `findByEmail(String)`. Issue has `@ManyToOne` relationships to `Project` and creator `User`; status and priority are string-mapped Java enums. `IssueRepository.findByProject_IdOrderByIdDesc(projectId)` is a derived query.
 
 ## Implemented backend features
 
@@ -117,7 +118,14 @@ Java entities and Spring Data repositories exist for `User`, `Project`, and `Pro
 - HTTP 201 returns project `id`, `name`, and `description`.
 - Dedicated failure-injection rollback test was deferred; successful persistence and membership creation are integration-tested.
 
-### Backend automated tests — last verified 21 passing
+### Issue creation and retrieval — implemented, pending commit
+
+- `POST /api/projects/{projectId}/issues`: authenticated and CSRF-protected; request requires a nonblank title (up to 200 characters) and optional description (up to 2,000 characters). `IssueCreationService` uses `ProjectQueryService.getProjectForUser(projectId, email)` to enforce membership **before** saving. Creator identity comes from Spring Security, not client input. Default status is `TODO`, priority `MEDIUM`. Returns HTTP 201 and an `IssueResponse` DTO; returns 404 for nonexistent or inaccessible projects.
+- `GET /api/projects/{projectId}/issues`: authenticated; `IssueQueryService` verifies membership and returns newest-ID-first issue DTOs for that project. Inaccessible/nonexistent project gets HTTP 404.
+- `IssueResponse` includes id, projectId, title, description, status, priority, createdBy email, and createdAt. Read mapping is done inside a read-only transaction to support LAZY relationships.
+- Controllers/services/repositories follow existing separation of concerns; no issue editing, assignment, comments or issue-detail URLs yet.
+
+### Backend automated tests — last verified 31 passing
 
 - `IssuetrackBackendApplicationTests`: 1 startup/context test.
 - `ProjectMembershipRepositoryTest`: 1 relational persistence test.
@@ -125,10 +133,12 @@ Java entities and Spring Data repositories exist for `User`, `Project`, and `Pro
 - `LoginIntegrationTest`: 4 tests covering successful login (including session reuse, `/api/auth/me`, and logout/session invalidation), incorrect password, missing CSRF, unauthenticated access.
 - `ProjectCreationIntegrationTest`: 4 tests for project creation with actual OWNER relationship, unauthenticated rejection (401), CSRF rejection (403), invalid name (400).
 - `ProjectListingIntegrationTest`: **7 tests total**. Three listing tests confirm a user only sees their projects, a user without projects receives `[]`, and unauthenticated listing returns 401. Four individual project tests confirm a member can retrieve details, a nonmember gets 404, a nonexistent project gets 404, and an unauthenticated request gets 401. Tests use unique user emails.
+- `IssueCreationIntegrationTest`: **5 tests** for successful HTTP 201 plus actual issue persistence/defaults, nonmember denial without saving, blank title rejection, CSRF rejection, and unauthenticated denial.
+- `IssueRetrievalIntegrationTest`: **5 tests** for retrieving only project-specific issues (newest first), empty project list, nonmember denial, nonexistent project 404, and unauthenticated denial.
 
-The original 14-test suite passed `clean verify` on December 18, 2026; the 17-test suite passed `test` on December 18; the expanded **21-test suite passed `mvnw.cmd test` on December 19, 2026**. User subsequently reported all Milestone 2.5 final checks, including backend `clean verify`, passed.
+The original 14-test suite passed `clean verify` December 18; the 17-test suite passed `test` December 18; the 21-test suite passed `test` and reported final `clean verify` December 19 for Milestone 2.5. The **31-test suite passed `mvnw.cmd test` on December 19, 2026** for Milestone 3. The new issue integration tests use unique user emails.
 
-## Implemented frontend — initial workflow and Milestone 2 committed; Milestone 2.5 pending commit
+## Implemented frontend — through Milestone 3 (Milestone 3 pending commit)
 
 - `issuetrack-frontend` scaffolded with React, TypeScript, Vite, npm, and ESLint; final theme/design intentionally deferred.
 - `vite.config.ts` proxies `/api` to Spring Boot at `localhost:8080`, avoiding cross-origin requests for development session cookies. If Vite logs `ECONNREFUSED` / HTTP 502, **check/restart Spring Boot**, not necessarily frontend code. Empty proxy error bodies can cause `response.json()` parsing errors in current `auth.ts`.
@@ -138,12 +148,15 @@ The original 14-test suite passed `clean verify` on December 18, 2026; the 17-te
 - `src/components/CreateProjectForm.tsx`: project creation form, success confirmation, and parent callback; `src/App.tsx` increments `projectListRefreshKey` to trigger list re-fetch after project creation.
 - **React Router**: `src/main.tsx` wraps `App` in `BrowserRouter`; `src/App.tsx` selects routes with `Routes`, `Route`, and `Navigate`. Authenticated `/` redirects to `/projects`; `/projects` shows the list and creation form; `/projects/:id` shows dedicated project details. Unauthenticated users are redirected to `/` to see login/registration. Other unmatched routes currently redirect to `/projects` for authenticated users.
 - **`src/components/ProjectList.tsx`** retrieves and displays projects with `Link` elements pointing to `/projects/${project.id}`. No longer stores `selectedProject` or renders project details inline. A React lint `react-hooks/set-state-in-effect` warning was resolved by removing synchronous loading/error setters from the effect; request completion still updates state safely.
-- **`src/components/ProjectDetails.tsx`** uses `useParams()` to get the URL's `id` and `getProject(id)` to fetch authorized details. Displays loading, not-found/error, project name, ID and description, and a `Link` back to `/projects`. Handles stale requests via an effect cleanup flag and retains the ID with each result to prevent showing a previous project's data.
-- Successfully tested in browser: registration, login, session restoration, logout; creation and automatic project-list refresh; navigation `/projects` ⇄ `/projects/4`; direct opening/refresh of `/projects/4`; browser Back/Forward; missing project ID gives a not-found message; logout/login still work.
+- **`src/components/ProjectDetails.tsx`** uses `useParams()` to get the URL's `id` and `getProject(id)` to fetch authorized details. Displays loading, not-found/error, project name, ID and description, and a `Link` back to `/projects`. Handles stale requests via an effect cleanup flag and retains the ID with each result to prevent showing a previous project's data. **Milestone 3:** additionally renders `IssueList` and `CreateIssueForm` after the project loads and manages `issueListRefreshKey`, allowing issue list re-fetch after creation.
+- `src/api/issues.ts`: typed `Issue` and `CreateIssueRequest` interfaces, `getIssues(projectId)` GET, `createIssue(projectId, request)` POST with session CSRF token.
+- `src/components/IssueList.tsx`: loads the selected project's issues, shows loading/empty/error states, lists issue title, description, status, priority and creator. Refetches when project ID or refresh key changes; guards against stale data.
+- `src/components/CreateIssueForm.tsx`: creates issues with title and optional description; handles loading/errors, displays a brief success message, and calls `onIssueCreated()` so the parent triggers list refresh.
+- Successfully tested in browser: registration, login, session restoration, logout; creation and automatic project-list refresh; navigation `/projects` ⇄ `/projects/4`; direct opening/refresh of `/projects/4`; browser Back/Forward; missing project ID gives a not-found message; logout/login still work. **Milestone 3 six checks passed:** project details displayed, initial empty issue state, new issue creation, immediate display with default TODO/MEDIUM, persistence after refresh, and project-specific issue separation.
 - Development PostgreSQL query verified project ID 4 `Website Redesign` belongs to `test@test.com` as OWNER. These are example dev records, not test fixtures.
 - `npm run build` and `npm run lint` passed after implementing routes and project details.
 
-**Current limitations:** no issue model/CRUD or issue-specific routes yet; minimal starter styling; no separate login/register routes; basic API errors (including JSON parsing on empty non-JSON responses); no frontend automated tests; member management UI not yet present. Full OWNER/MEMBER authorization for future project/issue modifications must be enforced when those endpoints are added. BrowserRouter deep-link deployment requires a server fallback to the frontend entry point (in addition to `/api` reverse-proxy routing).
+**Current limitations:** issues support **create and list only** (not update, detail, delete, assignment, comments, filtering or board view). No issue-detail URL yet; minimal starter styling; no separate login/register routes; basic API errors (including JSON parsing on empty non-JSON responses); no frontend automated tests; member management UI not yet present. Full OWNER/MEMBER authorization for future project/issue modifications must be enforced as those endpoints are added. BrowserRouter deep-link deployment requires a server fallback to the frontend entry point (in addition to `/api` reverse-proxy routing).
 
 ## Milestone 1 — first end-to-end workflow
 
@@ -164,9 +177,9 @@ The original 14-test suite passed `clean verify` on December 18, 2026; the 17-te
 - `ProjectQueryService.getProjectsForUser(email)` and `ProjectController GET /api/projects` expose only the current authenticated user's projects, mapped to `ProjectSummaryResponse` DTOs.
 - `ProjectListingIntegrationTest`: three tests for authorization isolation, empty lists and unauthenticated access.
 - React `ProjectList` fetches projects; `App` triggers re-fetch through `refreshKey` when `CreateProjectForm` reports success.
-- Manual browser checks and frontend build/lint passed, 17 backend tests. **User confirmed milestone committed** (hash unknown).
+- Manual browser checks and frontend build/lint passed, 17 backend tests. **Committed as `fd2288f`**.
 
-## Milestone 2.5 — URL-based navigation and individual project details (implemented, pending commit)
+## Milestone 2.5 — URL-based navigation and individual project details (committed as `d916179`)
 
 - Installed `react-router` and added `BrowserRouter` around `App` in `src/main.tsx`.
 - `App.tsx` routes authenticated users to `/projects`, and renders project-specific pages for `/projects/:id`; existing sessions, creation, list re-fetch and logout behavior preserved.
@@ -178,13 +191,23 @@ The original 14-test suite passed `clean verify` on December 18, 2026; the 17-te
 - Frontend `npm run build`, `npm run lint` and manual browser checks passed on December 19. User confirmed final backend verification passed as well.
 - A login failure during testing was traced to a stopped backend (`Vite proxy ECONNREFUSED`, HTTP 502), not the new router. Restarting Spring Boot restored connectivity.
 
+## Milestone 3 — Issue Creation and Retrieval (implemented and manually verified; pending final checks and commit)
+
+- Designed and applied Flyway V4 issues table with relationships, constraints and project index.
+- Added `IssueStatus` and `IssuePriority` enums, JPA `Issue` entity and `IssueRepository` with project-specific ordered query.
+- Implemented `IssueCreationService` and `IssueQueryService`, each requiring an authorized project membership via existing `ProjectQueryService`.
+- Added request/response DTOs and `IssueController`, exposing `POST` and `GET` on `/api/projects/{projectId}/issues`.
+- Added ten focused new integration tests (five creation, five retrieval), bringing the total to **31 passing tests** with zero failures/errors, last confirmed December 19.
+- Added typed `src/api/issues.ts`, `IssueList.tsx`, `CreateIssueForm.tsx`, and connected them through `ProjectDetails.tsx` using the established refresh-key/callback pattern.
+- User confirmed **all six manual browser checks** December 19: project page loads, issue section displays, POST works, new issue immediately lists with TODO/MEDIUM defaults, refresh preserves issue, and issues remain isolated by project.
+- **Before commit:** run frontend `npm run build` and `npm run lint` after final integration, run backend `.\mvnw.cmd clean verify`, update this doc as needed, and `git add`/inspect/commit. Last confirmed Git checkpoint is `d916179` (prior milestone); Milestone 3 commit hash not yet known.
+
 ## Next implementation tasks
 
-1. **Commit Milestone 2.5:** Save this status document to `docs/PROJECT_STATUS.md`, check `git status`/staged diff, exclude secrets and generated artifacts, and commit frontend routing and API changes, backend repository/service/controller/test changes, and docs. Record the new commit hash at the next checkpoint.
-2. **Milestone 3 — Design the initial Issue model:** decide narrowly scoped fields (project, title, optional description, status; creator, priority/assignee if justified), relationships and constraints; write **V4** Flyway migration and entities/repositories. Keep the first slice small.
-3. **Complete the first issue vertical slice:** membership-authorized create/list (and then details/edit) endpoints, tests for isolation and validation, React UI on `/projects/:id`. Introduce issue-specific URL routes when appropriate, e.g. `/projects/:id/issues/:issueId`.
-4. **Expand issue workflow and collaboration incrementally:** status/priority transitions, assignments restricted to project members, comments, member-management permissions, list and board views.
-5. **Polish and deploy:** UI design, focused frontend tests, better error and validation UX, CI, deployment configuration, portfolio README. Configure hosting for SPA deep links.
+1. **Finish and commit Milestone 3:** complete final frontend build/lint and backend `clean verify`, review staged changes and secrets, commit V4 migration, backend issue functionality/tests, frontend issue API/UI and this document.
+2. **Plan Milestone 4 — Issue details/editing:** decide issue detail URL (`/projects/:projectId/issues/:issueId`), retrieval and membership enforcement, plus a focused way to update status and priority. Validate changes in API, database, and UI.
+3. **Expand issue workflows and collaboration incrementally:** status/priority transitions, assignments restricted to project members, comments, project membership management, list and board views.
+4. **Polish and deploy:** UI design, focused frontend tests, better error and validation UX, CI, deployment configuration, portfolio README. Configure hosting for SPA deep links.
 
 Avoid configurable workflow engines, notifications, complex automations, sprints, and integrations prematurely. Implement project-membership checks alongside issue endpoints, not as a later security retrofit.
 
