@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.CurrentSecurityContext;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PatchMapping;
 
 import java.util.List;
 
@@ -16,13 +17,16 @@ public class IssueController {
 
     private final IssueCreationService issueCreationService;
     private final IssueQueryService issueQueryService;
+    private final IssueUpdateService issueUpdateService;
 
     public IssueController(
             IssueCreationService issueCreationService,
-            IssueQueryService issueQueryService) {
+            IssueQueryService issueQueryService,
+            IssueUpdateService issueUpdateService) {
 
         this.issueCreationService = issueCreationService;
         this.issueQueryService = issueQueryService;
+        this.issueUpdateService = issueUpdateService;
     }
 
     @PostMapping
@@ -63,6 +67,36 @@ public class IssueController {
 
         return issueQueryService.getIssuesForProject(
                 projectId,
+                authentication.getName()
+        );
+    }
+
+    @GetMapping("/{issueId}")
+    public IssueResponse getIssue(
+            @PathVariable Long projectId,
+            @PathVariable Long issueId,
+            @CurrentSecurityContext(expression = "authentication")
+            Authentication authentication) {
+
+        return issueQueryService.getIssueForProject(
+                projectId,
+                issueId,
+                authentication.getName()
+        );
+    }
+
+    @PatchMapping("/{issueId}")
+    public IssueResponse updateIssue(
+            @PathVariable Long projectId,
+            @PathVariable Long issueId,
+            @Valid @RequestBody UpdateIssueRequest request,
+            @CurrentSecurityContext(expression = "authentication")
+            Authentication authentication) {
+
+        return issueUpdateService.updateIssue(
+                projectId,
+                issueId,
+                request,
                 authentication.getName()
         );
     }

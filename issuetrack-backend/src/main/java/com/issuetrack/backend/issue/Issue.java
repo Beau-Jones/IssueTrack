@@ -93,4 +93,16 @@ public class Issue {
     public Instant getCreatedAt() {
         return createdAt;
     }
+
+    public void updateDetails(
+            String title,
+            String description,
+            IssueStatus status,
+            IssuePriority priority) {
+
+        this.title = title;
+        this.description = description;
+        this.status = status;
+        this.priority = priority;
+    }
 }

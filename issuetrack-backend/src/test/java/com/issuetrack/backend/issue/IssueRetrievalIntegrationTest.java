@@ -139,4 +139,116 @@ class IssueRetrievalIntegrationTest {
                         .content(json))
                 .andExpect(status().isCreated());
     }
+
+    @Test
+    void memberCanRetrieveIndividualIssue() throws Exception {
+        String email = "details-" + UUID.randomUUID() + "@example.com";
+        registerUser(email);
+
+        Project project = projectCreationService.createProject(
+                "Website Redesign", null, email
+        );
+
+        Issue issue = issueCreationService.createIssue(
+                project.getId(),
+                "Fix login redirect",
+                "Login redirects incorrectly",
+                email
+        );
+
+        mockMvc.perform(get(
+                        "/api/projects/{projectId}/issues/{issueId}",
+                        project.getId(),
+                        issue.getId()
+                ).with(user(email)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id")
+                        .value(issue.getId().intValue()))
+                .andExpect(jsonPath("$.projectId")
+                        .value(project.getId().intValue()))
+                .andExpect(jsonPath("$.title")
+                        .value("Fix login redirect"))
+                .andExpect(jsonPath("$.description")
+                        .value("Login redirects incorrectly"))
+                .andExpect(jsonPath("$.status").value("TODO"))
+                .andExpect(jsonPath("$.priority").value("MEDIUM"))
+                .andExpect(jsonPath("$.createdBy").value(email))
+                .andExpect(jsonPath("$.createdAt").exists());
+    }
+
+    @Test
+    void nonMemberCannotRetrieveIndividualIssue() throws Exception {
+        String alice = "alice-" + UUID.randomUUID() + "@example.com";
+        String bob = "bob-" + UUID.randomUUID() + "@example.com";
+
+        registerUser(alice);
+        registerUser(bob);
+
+        Project project = projectCreationService.createProject(
+                "Alice Project", null, alice
+        );
+
+        Issue issue = issueCreationService.createIssue(
+                project.getId(), "Private Issue", null, alice
+        );
+
+        mockMvc.perform(get(
+                        "/api/projects/{projectId}/issues/{issueId}",
+                        project.getId(),
+                        issue.getId()
+                ).with(user(bob)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void issueCannotBeRetrievedThroughAnotherProject() throws Exception {
+        String email = "crossproject-" + UUID.randomUUID() + "@example.com";
+        registerUser(email);
+
+        Project projectA = projectCreationService.createProject(
+                "Project A", null, email
+        );
+
+        Project projectB = projectCreationService.createProject(
+                "Project B", null, email
+        );
+
+        Issue issue = issueCreationService.createIssue(
+                projectA.getId(), "Project A Issue", null, email
+        );
+
+        mockMvc.perform(get(
+                        "/api/projects/{projectId}/issues/{issueId}",
+                        projectB.getId(),
+                        issue.getId()
+                ).with(user(email)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void nonexistentIssueReturnsNotFound() throws Exception {
+        String email = "missingissue-" + UUID.randomUUID() + "@example.com";
+        registerUser(email);
+
+        Project project = projectCreationService.createProject(
+                "Test Project", null, email
+        );
+
+        mockMvc.perform(get(
+                        "/api/projects/{projectId}/issues/{issueId}",
+                        project.getId(),
+                        Long.MAX_VALUE
+                ).with(user(email)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void unauthenticatedUserCannotRetrieveIndividualIssue() throws Exception {
+        mockMvc.perform(get(
+                        "/api/projects/{projectId}/issues/{issueId}",
+                        1L,
+                        1L
+                ))
+                .andExpect(status().isUnauthorized());
+    }
 }

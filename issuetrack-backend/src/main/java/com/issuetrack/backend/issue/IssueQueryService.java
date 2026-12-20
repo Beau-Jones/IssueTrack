@@ -49,4 +49,35 @@ public class IssueQueryService {
                 ))
                 .toList();
     }
+
+    @Transactional(readOnly = true)
+    public IssueResponse getIssueForProject(
+            Long projectId,
+            Long issueId,
+            String email) {
+
+        projectQueryService.getProjectForUser(projectId, email)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Project not found"
+                ));
+
+        Issue issue = issueRepository
+                .findByIdAndProject_Id(issueId, projectId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Issue not found"
+                ));
+
+        return new IssueResponse(
+                issue.getId(),
+                issue.getProject().getId(),
+                issue.getTitle(),
+                issue.getDescription(),
+                issue.getStatus(),
+                issue.getPriority(),
+                issue.getCreatedBy().getEmail(),
+                issue.getCreatedAt()
+        );
+    }
 }

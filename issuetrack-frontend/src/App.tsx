@@ -6,6 +6,7 @@ import LoginForm from './components/LoginForm'
 import CreateProjectForm from './components/CreateProjectForm'
 import ProjectList from './components/ProjectList'
 import ProjectDetails from './components/ProjectDetails'
+import IssueDetails from './components/IssueDetails'
 
 function App() {
     const [currentUserEmail, setCurrentUserEmail] =
@@ -100,6 +101,11 @@ function App() {
                         <Route
                             path="/projects/:id"
                             element={<ProjectDetails />}
+                        />
+
+                        <Route
+                            path="/projects/:projectId/issues/:issueId"
+                            element={<IssueDetails />}
                         />
 
                         <Route

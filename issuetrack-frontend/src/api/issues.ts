@@ -17,6 +17,13 @@ export interface CreateIssueRequest {
     description: string
 }
 
+export interface UpdateIssueRequest {
+    title: string
+    description: string | null
+    status: Issue['status']
+    priority: Issue['priority']
+}
+
 export async function getIssues(
     projectId: string
 ): Promise<Issue[]> {
@@ -29,6 +36,25 @@ export async function getIssues(
     }
 
     return response.json() as Promise<Issue[]>
+}
+
+export async function getIssue(
+    projectId: string,
+    issueId: string
+): Promise<Issue> {
+    const response = await fetch(
+        `/api/projects/${encodeURIComponent(projectId)}/issues/${encodeURIComponent(issueId)}`
+    )
+
+    if (response.status === 404) {
+        throw new Error('Issue not found or access denied')
+    }
+
+    if (!response.ok) {
+        throw new Error('Failed to load issue')
+    }
+
+    return response.json() as Promise<Issue>
 }
 
 export async function createIssue(
@@ -51,6 +77,37 @@ export async function createIssue(
 
     if (!response.ok) {
         throw new Error('Issue creation failed')
+    }
+
+    return response.json() as Promise<Issue>
+}
+
+export async function updateIssue(
+    projectId: string,
+    issueId: string,
+    request: UpdateIssueRequest
+): Promise<Issue> {
+    const csrf = await getCsrfToken()
+
+    const response = await fetch(
+        `/api/projects/${encodeURIComponent(projectId)}/issues/${encodeURIComponent(issueId)}`,
+        {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                [csrf.headerName]: csrf.token,
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify(request),
+        }
+    )
+
+    if (response.status === 404) {
+        throw new Error('Issue not found or access denied')
+    }
+
+    if (!response.ok) {
+        throw new Error('Failed to update issue')
     }
 
     return response.json() as Promise<Issue>

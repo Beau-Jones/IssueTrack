@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { getIssues, type Issue } from '../api/issues'
 
 interface IssueListProps {
@@ -72,7 +73,11 @@ export default function IssueList({
                 <ul>
                     {currentResult.issues.map((issue) => (
                         <li key={issue.id}>
-                            <h4>{issue.title}</h4>
+                            <h4>
+                                <Link to={`/projects/${projectId}/issues/${issue.id}`}>
+                                    {issue.title}
+                                </Link>
+                            </h4>
                             <p>{issue.description}</p>
                             <p>Status: {issue.status}</p>
                             <p>Priority: {issue.priority}</p>
