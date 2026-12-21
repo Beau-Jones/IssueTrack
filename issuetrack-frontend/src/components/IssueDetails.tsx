@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { getIssue, updateIssue, type Issue } from '../api/issues'
 import IssueDiscussion from './IssueDiscussion'
 import IssueAssignment from './IssueAssignment'
+import './IssueDetails.css'
 
 interface IssueLoadResult {
     projectId: string
@@ -17,6 +18,18 @@ interface IssueEditFormProps {
     issue: Issue
     onSaved: (issue: Issue) => void
     onCancel: () => void
+}
+
+const statusLabels: Record<Issue['status'], string> = {
+    TODO: 'To do',
+    IN_PROGRESS: 'In progress',
+    DONE: 'Done',
+}
+
+const priorityLabels: Record<Issue['priority'], string> = {
+    LOW: 'Low',
+    MEDIUM: 'Medium',
+    HIGH: 'High',
 }
 
 function IssueEditForm({
@@ -74,10 +87,10 @@ function IssueEditForm({
     }
 
     return (
-        <form onSubmit={handleSubmit}>
-            <h2>Edit issue #{issue.id}</h2>
+        <form className="issue-edit-form" onSubmit={handleSubmit}>
+            <h2>Edit issue</h2>
 
-            <div>
+            <div className="issue-edit-field">
                 <label htmlFor="issue-title">Title</label>
                 <input
                     id="issue-title"
@@ -90,7 +103,7 @@ function IssueEditForm({
                 />
             </div>
 
-            <div>
+            <div className="issue-edit-field">
                 <label htmlFor="issue-description">Description</label>
                 <textarea
                     id="issue-description"
@@ -102,7 +115,7 @@ function IssueEditForm({
                 />
             </div>
 
-            <div>
+            <div className="issue-edit-field">
                 <label htmlFor="issue-status">Status</label>
                 <select
                     id="issue-status"
@@ -118,7 +131,7 @@ function IssueEditForm({
                 </select>
             </div>
 
-            <div>
+            <div className="issue-edit-field">
                 <label htmlFor="issue-priority">Priority</label>
                 <select
                     id="issue-priority"
@@ -136,17 +149,19 @@ function IssueEditForm({
 
             {error && <p role="alert">{error}</p>}
 
-            <button type="submit" disabled={saving}>
-                {saving ? 'Saving...' : 'Save changes'}
-            </button>
+            <div className="issue-edit-actions">
+                <button type="submit" disabled={saving}>
+                    {saving ? 'Saving...' : 'Save changes'}
+                </button>
 
-            <button
-                type="button"
-                onClick={onCancel}
-                disabled={saving}
-            >
-                Cancel
-            </button>
+                <button
+                    type="button"
+                    onClick={onCancel}
+                    disabled={saving}
+                >
+                    Cancel
+                </button>
+            </div>
         </form>
     )
 }
@@ -172,7 +187,7 @@ function IssueContent({
     }
 
     return (
-        <>
+        <section className="issue-content">
             {isEditing ? (
                 <IssueEditForm
                     projectId={projectId}
@@ -182,38 +197,114 @@ function IssueContent({
                 />
             ) : (
                 <>
-                    <h2>{issue.title}</h2>
+                    <div className="issue-section-heading">
+                        <h2>Description</h2>
 
-                    <p>Issue ID: {issue.id}</p>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setShowSuccess(false)
+                                setIsEditing(true)
+                            }}
+                        >
+                            Edit issue
+                        </button>
+                    </div>
 
-                    <p>{issue.description}</p>
-
-                    <p>Status: {issue.status}</p>
-
-                    <p>Priority: {issue.priority}</p>
-
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setShowSuccess(false)
-                            setIsEditing(true)
-                        }}
-                    >
-                        Edit issue
-                    </button>
+                    <p className="issue-description">
+                        {issue.description || 'No description provided.'}
+                    </p>
 
                     {showSuccess && (
                         <p role="status">Changes saved successfully.</p>
                     )}
                 </>
             )}
+        </section>
+    )
+}
 
-            <p>Created by: {issue.createdBy}</p>
+interface IssueWorkspaceProps {
+    projectId: string
+    issueId: string
+    issue: Issue
+    onIssueUpdated: (issue: Issue) => void
+}
 
-            <p>
-                Created: {new Date(issue.createdAt).toLocaleString()}
-            </p>
-        </>
+function IssueWorkspace({
+                            projectId,
+                            issueId,
+                            issue,
+                            onIssueUpdated,
+                        }: IssueWorkspaceProps) {
+    return (
+        <section className="issue-details">
+            <header className="issue-page-header">
+                <Link
+                    to={`/projects/${projectId}`}
+                    className="issue-back-link"
+                >
+                    Back to project
+                </Link>
+
+                <p className="issue-reference">Issue #{issue.id}</p>
+
+                <h1>{issue.title}</h1>
+            </header>
+
+            <div className="issue-workspace">
+                <main className="issue-main">
+                    <IssueContent
+                        projectId={projectId}
+                        issue={issue}
+                        onIssueUpdated={onIssueUpdated}
+                    />
+
+                    <div className="issue-discussion-section">
+                        <IssueDiscussion
+                            projectId={projectId}
+                            issueId={issueId}
+                        />
+                    </div>
+                </main>
+
+                <aside className="issue-properties">
+                    <h2>Properties</h2>
+
+                    <div className="issue-property">
+                        <span className="issue-property-label">Status</span>
+                        <span
+                            className={`issue-status issue-status--${issue.status.toLowerCase()}`}
+                        >
+              {statusLabels[issue.status]}
+            </span>
+                    </div>
+
+                    <div className="issue-property">
+                        <span className="issue-property-label">Priority</span>
+                        <span>{priorityLabels[issue.priority]}</span>
+                    </div>
+
+                    <IssueAssignment
+                        projectId={projectId}
+                        issue={issue}
+                        onAssigned={onIssueUpdated}
+                    />
+
+                    <div className="issue-property">
+                        <span className="issue-property-label">Created by</span>
+                        <span>{issue.createdBy}</span>
+                    </div>
+
+                    <div className="issue-property">
+                        <span className="issue-property-label">Created</span>
+                        <span>
+              {new Date(issue.createdAt).toLocaleString()}
+            </span>
+                    </div>
+                </aside>
+            </div>
+        </section>
     )
 }
 
@@ -266,11 +357,7 @@ export default function IssueDetails() {
             : null
 
     return (
-        <section>
-            <Link to={projectId ? `/projects/${projectId}` : '/projects'}>
-                Back to project
-            </Link>
-
+        <>
             {!projectId || !issueId ? (
                 <p role="alert">Invalid issue URL.</p>
             ) : !currentResult ? (
@@ -278,42 +365,21 @@ export default function IssueDetails() {
             ) : currentResult.error ? (
                 <p role="alert">{currentResult.error}</p>
             ) : currentResult.issue ? (
-                <>
-                    <IssueContent
-                        key={`${projectId}:${issueId}`}
-                        projectId={projectId}
-                        issue={currentResult.issue}
-                        onIssueUpdated={(updated) => {
-                            setResult((current) =>
-                                current?.projectId === projectId &&
-                                current?.issueId === issueId
-                                    ? { ...current, issue: updated }
-                                    : current
-                            )
-                        }}
-                    />
-
-                    <IssueAssignment
-                        key={`${projectId}:${issueId}`}
-                        projectId={projectId}
-                        issue={currentResult.issue}
-                        onAssigned={(updated) => {
-                            setResult((current) =>
-                                current?.projectId === projectId &&
-                                current?.issueId === issueId
-                                    ? { ...current, issue: updated }
-                                    : current
-                            )
-                        }}
-                    />
-
-                    <IssueDiscussion
-                        key={`${projectId}:${issueId}`}
-                        projectId={projectId}
-                        issueId={issueId}
-                    />
-                </>
+                <IssueWorkspace
+                    key={`${projectId}:${issueId}`}
+                    projectId={projectId}
+                    issueId={issueId}
+                    issue={currentResult.issue}
+                    onIssueUpdated={(updated) => {
+                        setResult((current) =>
+                            current?.projectId === projectId &&
+                            current?.issueId === issueId
+                                ? { ...current, issue: updated }
+                                : current
+                        )
+                    }}
+                />
             ) : null}
-        </section>
+        </>
     )
 }

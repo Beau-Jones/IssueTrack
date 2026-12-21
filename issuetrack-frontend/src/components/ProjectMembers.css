@@ -1,0 +1,97 @@
+
+.project-members {
+    margin-top: 32px;
+}
+
+.project-members h3 {
+    margin: 0 0 16px;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.project-members-table-container {
+    width: 100%;
+    overflow-x: auto;
+    background: #ffffff;
+    border: 1px solid #e2e5e9;
+    border-radius: 8px;
+}
+
+.project-members-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 14px;
+}
+
+.project-members-table th {
+    padding: 12px 16px;
+    background: #f8f9fb;
+    color: #57606a;
+    font-weight: 600;
+    border-bottom: 1px solid #e2e5e9;
+}
+
+.project-members-table td {
+    padding: 14px 16px;
+    border-bottom: 1px solid #edf0f2;
+}
+
+.project-members-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.member-role {
+    display: inline-block;
+    padding: 4px 10px;
+    background: #e9edf2;
+    color: #475569;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.project-members form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    max-width: 520px;
+    margin-top: 24px;
+}
+
+.project-members form h4 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.project-members form > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+}
+
+.project-members form label {
+    font-size: 14px;
+}
+
+.project-members form input {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 14px;
+}
+
+.project-members [role="alert"] {
+    color: #b42318;
+}
+
+.project-members [role="status"] {
+    color: #276749;
+}
+
+@media (max-width: 700px) {
+    .project-members-table {
+        min-width: 460px;
+    }
+}

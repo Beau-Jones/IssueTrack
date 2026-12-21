@@ -1,0 +1,290 @@
+
+/* Issue page */
+
+.issue-details {
+    width: 100%;
+}
+
+/* Header */
+
+.issue-page-header {
+    padding-bottom: 24px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid #e2e5e9;
+}
+
+.issue-back-link {
+    display: inline-block;
+    margin-bottom: 16px;
+    font-size: 13px;
+}
+
+.issue-reference {
+    margin: 0 0 6px;
+    color: #6b7280;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.issue-page-header h1 {
+    margin: 0;
+    color: #24292f;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+/* Workspace layout */
+
+.issue-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: start;
+    gap: 28px;
+}
+
+.issue-main {
+    min-width: 0;
+}
+
+/* Description */
+
+.issue-content {
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #e2e5e9;
+    border-radius: 8px;
+}
+
+.issue-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.issue-section-heading h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.issue-section-heading button {
+    flex-shrink: 0;
+}
+
+.issue-description {
+    margin: 0;
+    color: #374151;
+    font-size: 14px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* Discussion */
+
+.issue-discussion-section {
+    margin-top: 24px;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #e2e5e9;
+    border-radius: 8px;
+}
+
+.issue-discussion-section h3 {
+    margin: 0 0 20px;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.issue-discussion-section article {
+    padding: 14px 0;
+    border-bottom: 1px solid #edf0f2;
+}
+
+.issue-discussion-section article p {
+    margin: 0 0 8px;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.issue-discussion-section article time {
+    color: #6b7280;
+    font-size: 12px;
+}
+
+.issue-discussion-section form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.issue-discussion-section form > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+}
+
+.issue-discussion-section textarea {
+    width: 100%;
+    min-height: 90px;
+    resize: vertical;
+}
+
+/* Properties sidebar */
+
+.issue-properties {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #e2e5e9;
+    border-radius: 8px;
+    min-width: 0;
+}
+
+.issue-properties h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.issue-property {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.issue-property-label {
+    color: #6b7280;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Assignment component inside the properties sidebar */
+
+.issue-properties > section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.issue-properties > section h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.issue-properties > section p {
+    margin: 0;
+    font-size: 13px;
+}
+
+.issue-properties > section form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.issue-properties > section form > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+}
+
+.issue-properties select {
+    width: 100%;
+    min-width: 0;
+}
+
+/* Edit issue form */
+
+.issue-edit-form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.issue-edit-form h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.issue-edit-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+}
+
+.issue-edit-field label {
+    color: #374151;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.issue-edit-field input,
+.issue-edit-field textarea,
+.issue-edit-field select {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 14px;
+}
+
+.issue-edit-field textarea {
+    resize: vertical;
+}
+
+.issue-edit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+/* Feedback */
+
+.issue-details [role="alert"] {
+    color: #b42318;
+    font-size: 14px;
+}
+
+.issue-details [role="status"] {
+    color: #276749;
+    font-size: 14px;
+}
+
+/* Responsive layout */
+
+@media (max-width: 900px) {
+    .issue-workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .issue-properties {
+        gap: 16px;
+    }
+}
+
+@media (max-width: 700px) {
+    .issue-page-header h1 {
+        font-size: 24px;
+    }
+
+    .issue-content,
+    .issue-discussion-section,
+    .issue-properties {
+        padding: 16px;
+    }
+}

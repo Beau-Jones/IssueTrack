@@ -1,0 +1,69 @@
+
+.create-project {
+    margin-top: 32px;
+}
+
+.create-project h2 {
+    margin: 0 0 16px;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.create-project-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 520px;
+}
+
+.create-project-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.create-project-field label {
+    font-size: 14px;
+    font-weight: 500;
+    color: #374151;
+}
+
+.create-project-field input,
+.create-project-field textarea {
+    width: 100%;
+    padding: 10px 12px;
+    background: #ffffff;
+    border: 1px solid #cbd2d9;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.create-project-field textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+.create-project-actions {
+    display: flex;
+    justify-content: flex-start;
+}
+
+.create-project-actions button {
+    padding: 10px 16px;
+}
+
+.create-project [role="alert"] {
+    margin-top: 12px;
+    color: #b42318;
+}
+
+.create-project [role="status"] {
+    margin-top: 12px;
+    color: #276749;
+}
+
+@media (max-width: 700px) {
+    .create-project-form {
+        max-width: 100%;
+    }
+}

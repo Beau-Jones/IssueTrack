@@ -1,0 +1,63 @@
+
+.create-issue {
+    margin-top: 32px;
+}
+
+.create-issue h3 {
+    margin: 0 0 16px;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.create-issue-form {
+    max-width: 520px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.create-issue-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.create-issue-field label {
+    font-size: 14px;
+    font-weight: 500;
+    color: #374151;
+}
+
+.create-issue-field input,
+.create-issue-field textarea {
+    width: 100%;
+    padding: 10px 12px;
+    background: #ffffff;
+    border: 1px solid #cbd2d9;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.create-issue-field textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+.create-issue-actions {
+    display: flex;
+    justify-content: flex-start;
+}
+
+.create-issue-actions button {
+    padding: 10px 16px;
+}
+
+.create-issue [role="alert"] {
+    color: #b42318;
+    margin-top: 12px;
+}
+
+.create-issue [role="status"] {
+    color: #276749;
+    margin-top: 12px;
+}

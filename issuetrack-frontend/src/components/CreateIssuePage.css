@@ -1,0 +1,88 @@
+
+/* New issue page */
+
+.create-issue-page {
+    width: 100%;
+    max-width: 680px;
+}
+
+/* Page header */
+
+.create-issue-page > header {
+    margin-bottom: 24px;
+}
+
+.create-issue-page > header a {
+    display: inline-block;
+    margin-bottom: 16px;
+    font-size: 13px;
+}
+
+.create-issue-page > header h1 {
+    margin: 0;
+    color: #24292f;
+    font-size: 28px;
+    font-weight: 700;
+}
+
+/* Form panel */
+
+.create-issue-page .create-issue {
+    max-width: none;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #e2e5e9;
+    border-radius: 8px;
+}
+
+.create-issue-page .create-issue-form {
+    width: 100%;
+    max-width: none;
+}
+
+.create-issue-page .create-issue-field input,
+.create-issue-page .create-issue-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.create-issue-page .create-issue-field textarea {
+    resize: vertical;
+}
+
+/* Form actions */
+
+.create-issue-page .create-issue-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.create-issue-cancel {
+    color: #516172;
+    font-size: 14px;
+    text-decoration: none;
+}
+
+.create-issue-cancel:hover {
+    color: #24292f;
+    text-decoration: underline;
+}
+
+.create-issue-cancel[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Responsive */
+
+@media (max-width: 700px) {
+    .create-issue-page > header h1 {
+        font-size: 24px;
+    }
+
+    .create-issue-page .create-issue {
+        padding: 16px;
+    }
+}

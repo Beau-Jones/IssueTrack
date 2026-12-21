@@ -1,10 +1,10 @@
-
-import { useEffect, useState, type FormEvent } from 'react'
+import {useEffect, useState, type FormEvent} from 'react'
 import {
     addProjectMember,
     getProjectMembers,
     type ProjectMember,
 } from '../api/projectMembers'
+import './ProjectMembers.css'
 
 interface ProjectMembersProps {
     projectId: string
@@ -101,7 +101,7 @@ export default function ProjectMembers({
 
             setResult((current) =>
                 current?.projectId === projectId
-                    ? { ...current, members: updatedMembers }
+                    ? {...current, members: updatedMembers}
                     : current
             )
 
@@ -119,7 +119,7 @@ export default function ProjectMembers({
     }
 
     return (
-        <section>
+        <section className="project-members">
             <h3>Project Members</h3>
 
             {!currentResult ? (
@@ -128,17 +128,32 @@ export default function ProjectMembers({
                 <p role="alert">{currentResult.error}</p>
             ) : (
                 <>
-                    <ul>
-                        {currentResult.members.map((member) => (
-                            <li key={member.userId}>
-                                <strong>{member.displayName}</strong>
-                                {' — '}
-                                {member.email}
-                                {' — '}
-                                {member.role}
-                            </li>
-                        ))}
-                    </ul>
+                    <div className="project-members-table-container">
+                        <table className="project-members-table">
+                            <thead>
+                            <tr>
+                                <th scope="col">Member</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Role</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            {currentResult.members.map((member) => (
+                                <tr key={member.userId}>
+                                    <td>
+                                        <strong>{member.displayName}</strong>
+                                    </td>
+                                    <td>{member.email}</td>
+                                    <td>
+                                        <span className="member-role">
+                                            {member.role === 'OWNER' ? 'Owner' : 'Member'}
+                                        </span>
+                                    </td>
+                                </tr>
+                            ))}
+                            </tbody>
+                        </table>
+                    </div>
 
                     {isOwner && (
                         <form onSubmit={handleSubmit}>

@@ -1,10 +1,10 @@
 
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { getProject, type Project } from '../api/projects'
 import IssueList from './IssueList'
-import CreateIssueForm from './CreateIssueForm'
 import ProjectMembers from './ProjectMembers'
+import './ProjectDetails.css'
 
 interface ProjectLoadResult {
     id: string
@@ -16,7 +16,6 @@ export default function ProjectDetails() {
     const { id } = useParams()
 
     const [result, setResult] = useState<ProjectLoadResult | null>(null)
-    const [issueListRefreshKey, setIssueListRefreshKey] = useState(0)
 
     useEffect(() => {
         if (!id) return
@@ -49,9 +48,7 @@ export default function ProjectDetails() {
     const currentResult = result?.id === id ? result : null
 
     return (
-        <section>
-            <Link to="/projects">Back to projects</Link>
-
+        <section className="project-details">
             {!id ? (
                 <p role="alert">Invalid project URL.</p>
             ) : !currentResult ? (
@@ -60,21 +57,17 @@ export default function ProjectDetails() {
                 <p role="alert">{currentResult.error}</p>
             ) : currentResult.project ? (
                 <>
-                    <h2>{currentResult.project.name}</h2>
-                    <p>Project ID: {currentResult.project.id}</p>
-                    <p>{currentResult.project.description}</p>
+                    <header className="project-header">
+                        <h1>{currentResult.project.name}</h1>
+
+                        {currentResult.project.description && (
+                            <p>{currentResult.project.description}</p>
+                        )}
+                    </header>
 
                     <IssueList
                         projectId={id}
-                        refreshKey={issueListRefreshKey}
-                    />
-
-                    <CreateIssueForm
-                        key={id}
-                        projectId={id}
-                        onIssueCreated={() =>
-                            setIssueListRefreshKey((current) => current + 1)
-                        }
+                        refreshKey={0}
                     />
 
                     <ProjectMembers projectId={id} />

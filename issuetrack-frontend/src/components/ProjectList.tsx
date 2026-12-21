@@ -1,41 +1,46 @@
-import {useEffect, useState} from 'react'
-import {Link} from 'react-router'
-import {getProjects, type Project} from '../api/projects'
+
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { getProjects, type Project } from '../api/projects'
+import './ProjectList.css'
 
 interface ProjectListProps {
     refreshKey: number
 }
 
+interface ProjectLoadResult {
+    refreshKey: number
+    projects: Project[]
+    error: string
+}
+
 export default function ProjectList({
                                         refreshKey,
                                     }: ProjectListProps) {
-    const [projects, setProjects] = useState<Project[]>([])
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState('')
-
+    const [result, setResult] = useState<ProjectLoadResult | null>(null)
 
     useEffect(() => {
         let cancelled = false
 
         getProjects()
-            .then((data) => {
+            .then((projects) => {
                 if (!cancelled) {
-                    setProjects(data)
-                    setError('')
+                    setResult({
+                        refreshKey,
+                        projects,
+                        error: '',
+                    })
                 }
             })
             .catch((err) => {
                 if (!cancelled) {
-                    setError(
-                        err instanceof Error
+                    setResult({
+                        refreshKey,
+                        projects: [],
+                        error: err instanceof Error
                             ? err.message
-                            : 'Failed to load projects'
-                    )
-                }
-            })
-            .finally(() => {
-                if (!cancelled) {
-                    setLoading(false)
+                            : 'Failed to load projects',
+                    })
                 }
             })
 
@@ -44,28 +49,39 @@ export default function ProjectList({
         }
     }, [refreshKey])
 
+    const currentResult =
+        result?.refreshKey === refreshKey ? result : null
+
     return (
-        <section>
-            <h2>Your projects</h2>
+        <section className="project-list">
+            <header className="project-list-header">
+                <h1>Your projects</h1>
+                <p>Browse and manage your projects.</p>
+            </header>
 
-            {loading && <p>Loading projects...</p>}
-
-            {error && <p role="alert">{error}</p>}
-
-            {!loading && !error && projects.length === 0 && (
+            {!currentResult ? (
+                <p>Loading projects...</p>
+            ) : currentResult.error ? (
+                <p role="alert">{currentResult.error}</p>
+            ) : currentResult.projects.length === 0 ? (
                 <p>You don't have any projects yet.</p>
-            )}
+            ) : (
+                <div className="project-card-grid">
+                    {currentResult.projects.map((project) => (
+                        <Link
+                            key={project.id}
+                            to={`/projects/${project.id}`}
+                            className="project-card"
+                        >
+                            <h2>{project.name}</h2>
 
-            {!loading && !error && (
-                <ul>
-                    {projects.map((project) => (
-                        <li key={project.id}>
-                            <Link to={`/projects/${project.id}`}>
-                                {project.name}
-                            </Link>
-                        </li>
+                            <p>
+                                {project.description?.trim() ||
+                                    'No description provided.'}
+                            </p>
+                        </Link>
                     ))}
-                </ul>
+                </div>
             )}
         </section>
     )

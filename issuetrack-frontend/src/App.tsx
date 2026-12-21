@@ -1,12 +1,16 @@
-import {useEffect, useState} from 'react'
-import {getCurrentUser, logout} from './api/auth'
-import {Routes, Route, Navigate} from 'react-router'
+
+import { useEffect, useState } from 'react'
+import { Routes, Route, Navigate } from 'react-router'
+import { getCurrentUser, logout } from './api/auth'
+import AppShell from './components/AppShell'
 import RegisterForm from './components/RegisterForm'
 import LoginForm from './components/LoginForm'
 import CreateProjectForm from './components/CreateProjectForm'
 import ProjectList from './components/ProjectList'
 import ProjectDetails from './components/ProjectDetails'
 import IssueDetails from './components/IssueDetails'
+import CreateIssuePage from './components/CreateIssuePage'
+import Home from './components/Home'
 
 function App() {
     const [currentUserEmail, setCurrentUserEmail] =
@@ -17,7 +21,6 @@ function App() {
     const [error, setError] = useState('')
     const [projectListRefreshKey, setProjectListRefreshKey] = useState(0)
 
-    // Check for an existing authenticated session when the app loads.
     useEffect(() => {
         let cancelled = false
 
@@ -68,80 +71,81 @@ function App() {
         )
     }
 
-    return (
-        <main>
-            <h1>IssueTrack</h1>
+    if (!currentUserEmail) {
+        return (
+            <main>
+                <h1>IssueTrack</h1>
 
-            {currentUserEmail ? (
-                <section>
-                    <h2>Welcome to IssueTrack</h2>
-                    <p>Logged in as: {currentUserEmail}</p>
-
-                    <Routes>
-                        <Route
-                            path="/"
-                            element={<Navigate to="/projects" replace/>}
-                        />
-
-                        <Route
-                            path="/projects"
-                            element={
-                                <>
-                                    <ProjectList refreshKey={projectListRefreshKey}/>
-
-                                    <CreateProjectForm
-                                        onProjectCreated={() =>
-                                            setProjectListRefreshKey((current) => current + 1)
-                                        }
-                                    />
-                                </>
-                            }
-                        />
-
-                        <Route
-                            path="/projects/:id"
-                            element={<ProjectDetails />}
-                        />
-
-                        <Route
-                            path="/projects/:projectId/issues/:issueId"
-                            element={<IssueDetails />}
-                        />
-
-                        <Route
-                            path="*"
-                            element={<Navigate to="/projects" replace/>}
-                        />
-                    </Routes>
-
-                    <button
-                        onClick={handleLogout}
-                        disabled={loggingOut}
-                    >
-                        {loggingOut ? 'Logging out...' : 'Log out'}
-                    </button>
-                </section>
-            ) : (
                 <Routes>
                     <Route
                         path="/"
                         element={
                             <>
-                                <RegisterForm/>
-                                <LoginForm onLogin={setCurrentUserEmail}/>
+                                <RegisterForm />
+                                <LoginForm onLogin={setCurrentUserEmail} />
                             </>
                         }
                     />
 
                     <Route
                         path="*"
-                        element={<Navigate to="/" replace/>}
+                        element={<Navigate to="/" replace />}
                     />
                 </Routes>
-            )}
+
+                {error && <p role="alert">{error}</p>}
+            </main>
+        )
+    }
+
+    return (
+        <AppShell
+            currentUserEmail={currentUserEmail}
+            loggingOut={loggingOut}
+            projectListRefreshKey={projectListRefreshKey}
+            onLogout={handleLogout}
+        >
+            <Routes>
+                <Route path="/" element={<Home />} />
+
+                <Route
+                    path="/projects"
+                    element={
+                        <>
+                            <ProjectList refreshKey={projectListRefreshKey} />
+
+                            <CreateProjectForm
+                                onProjectCreated={() =>
+                                    setProjectListRefreshKey((current) => current + 1)
+                                }
+                            />
+                        </>
+                    }
+                />
+
+                <Route
+                    path="/projects/:id"
+                    element={<ProjectDetails />}
+                />
+
+                <Route
+                    path="/projects/:projectId/issues/new"
+                    element={<CreateIssuePage />}
+                />
+
+                <Route
+                    path="/projects/:projectId/issues/:issueId"
+                    element={<IssueDetails />}
+                />
+
+                <Route
+                    path="*"
+                    element={<Navigate to="/projects" replace />}
+                />
+            </Routes>
 
             {error && <p role="alert">{error}</p>}
-        </main>
+        </AppShell>
     )
 }
 

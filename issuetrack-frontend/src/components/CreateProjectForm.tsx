@@ -1,17 +1,18 @@
 
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { createProject, type Project } from '../api/projects'
+import './CreateProjectForm.css'
 
 interface CreateProjectFormProps {
     onProjectCreated: () => void
 }
 
 export default function CreateProjectForm({
-    onProjectCreated,
-}: CreateProjectFormProps) {
+                                              onProjectCreated,
+                                          }: CreateProjectFormProps) {
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
-
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState('')
     const [createdProject, setCreatedProject] =
@@ -19,6 +20,8 @@ export default function CreateProjectForm({
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
+
+        if (loading || !name.trim()) return
 
         setLoading(true)
         setError('')
@@ -36,7 +39,9 @@ export default function CreateProjectForm({
             setDescription('')
         } catch (err) {
             setError(
-                err instanceof Error ? err.message : 'Project creation failed'
+                err instanceof Error
+                    ? err.message
+                    : 'Project creation failed'
             )
         } finally {
             setLoading(false)
@@ -44,46 +49,60 @@ export default function CreateProjectForm({
     }
 
     return (
-        <section>
+        <section className="create-project">
             <h2>Create a project</h2>
 
-            <form onSubmit={handleSubmit}>
-                <div>
+            <form
+                className="create-project-form"
+                onSubmit={handleSubmit}
+            >
+                <div className="create-project-field">
                     <label htmlFor="projectName">Project name</label>
                     <input
                         id="projectName"
                         type="text"
                         value={name}
                         onChange={(event) => setName(event.target.value)}
+                        placeholder="Enter a project name"
                         maxLength={150}
                         required
+                        disabled={loading}
                     />
                 </div>
 
-                <div>
-                    <label htmlFor="projectDescription">Description</label>
+                <div className="create-project-field">
+                    <label htmlFor="projectDescription">
+                        Description
+                    </label>
                     <textarea
                         id="projectDescription"
                         value={description}
-                        onChange={(event) => setDescription(event.target.value)}
+                        onChange={(event) =>
+                            setDescription(event.target.value)
+                        }
+                        placeholder="What is this project about?"
                         maxLength={2000}
+                        rows={3}
+                        disabled={loading}
                     />
                 </div>
 
-                <button type="submit" disabled={loading}>
-                    {loading ? 'Creating project...' : 'Create project'}
-                </button>
+                <div className="create-project-actions">
+                    <button type="submit" disabled={loading}>
+                        {loading ? 'Creating project...' : 'Create project'}
+                    </button>
+                </div>
             </form>
 
             {error && <p role="alert">{error}</p>}
 
             {createdProject && (
-                <div role="status">
-                    <h3>Project created successfully!</h3>
-                    <p>Project ID: {createdProject.id}</p>
-                    <p>Name: {createdProject.name}</p>
-                    <p>Description: {createdProject.description}</p>
-                </div>
+                <p role="status">
+                    Project created successfully!{' '}
+                    <Link to={`/projects/${createdProject.id}`}>
+                        Open {createdProject.name}
+                    </Link>
+                </p>
             )}
         </section>
     )
