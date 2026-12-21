@@ -10,6 +10,8 @@ export interface Issue {
     priority: 'LOW' | 'MEDIUM' | 'HIGH'
     createdBy: string
     createdAt: string
+    assigneeId: number | null
+    assigneeName: string | null
 }
 
 export interface CreateIssueRequest {
@@ -112,3 +114,39 @@ export async function updateIssue(
 
     return response.json() as Promise<Issue>
 }
+
+export async function assignIssue(
+    projectId: string,
+    issueId: string,
+    assigneeId: number | null
+): Promise<Issue> {
+    const csrf = await getCsrfToken()
+
+    const response = await fetch(
+        `/api/projects/${encodeURIComponent(projectId)}/issues/${encodeURIComponent(issueId)}/assignee`,
+        {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                [csrf.headerName]: csrf.token,
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({ assigneeId }),
+        }
+    )
+
+    if (response.status === 400) {
+        throw new Error('Assignee must be a project member')
+    }
+
+    if (response.status === 404) {
+        throw new Error('Issue not found or access denied')
+    }
+
+    if (!response.ok) {
+        throw new Error('Failed to update issue assignment')
+    }
+
+    return response.json() as Promise<Issue>
+}
+

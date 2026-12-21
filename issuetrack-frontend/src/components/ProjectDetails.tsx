@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { getProject, type Project } from '../api/projects'
 import IssueList from './IssueList'
 import CreateIssueForm from './CreateIssueForm'
+import ProjectMembers from './ProjectMembers'
 
 interface ProjectLoadResult {
     id: string
@@ -75,6 +76,8 @@ export default function ProjectDetails() {
                             setIssueListRefreshKey((current) => current + 1)
                         }
                     />
+
+                    <ProjectMembers projectId={id} />
                 </>
             ) : null}
         </section>

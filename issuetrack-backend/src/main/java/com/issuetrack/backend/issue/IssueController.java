@@ -18,15 +18,18 @@ public class IssueController {
     private final IssueCreationService issueCreationService;
     private final IssueQueryService issueQueryService;
     private final IssueUpdateService issueUpdateService;
+    private final IssueAssignmentService issueAssignmentService;
 
     public IssueController(
             IssueCreationService issueCreationService,
             IssueQueryService issueQueryService,
-            IssueUpdateService issueUpdateService) {
+            IssueUpdateService issueUpdateService,
+            IssueAssignmentService issueAssignmentService) {
 
         this.issueCreationService = issueCreationService;
         this.issueQueryService = issueQueryService;
         this.issueUpdateService = issueUpdateService;
+        this.issueAssignmentService = issueAssignmentService;
     }
 
     @PostMapping
@@ -46,6 +49,8 @@ public class IssueController {
         IssueResponse response = new IssueResponse(
                 issue.getId(),
                 projectId,
+                null,
+                null,
                 issue.getTitle(),
                 issue.getDescription(),
                 issue.getStatus(),
@@ -97,6 +102,22 @@ public class IssueController {
                 projectId,
                 issueId,
                 request,
+                authentication.getName()
+        );
+    }
+
+    @PatchMapping("/{issueId}/assignee")
+    public IssueResponse assignIssue(
+            @PathVariable Long projectId,
+            @PathVariable Long issueId,
+            @Valid @RequestBody AssignIssueRequest request,
+            @CurrentSecurityContext(expression = "authentication")
+            Authentication authentication) {
+
+        return issueAssignmentService.assignIssue(
+                projectId,
+                issueId,
+                request.assigneeId(),
                 authentication.getName()
         );
     }

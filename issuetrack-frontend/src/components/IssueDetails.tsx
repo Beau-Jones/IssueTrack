@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { getIssue, updateIssue, type Issue } from '../api/issues'
 import IssueDiscussion from './IssueDiscussion'
+import IssueAssignment from './IssueAssignment'
 
 interface IssueLoadResult {
     projectId: string
@@ -283,6 +284,20 @@ export default function IssueDetails() {
                         projectId={projectId}
                         issue={currentResult.issue}
                         onIssueUpdated={(updated) => {
+                            setResult((current) =>
+                                current?.projectId === projectId &&
+                                current?.issueId === issueId
+                                    ? { ...current, issue: updated }
+                                    : current
+                            )
+                        }}
+                    />
+
+                    <IssueAssignment
+                        key={`${projectId}:${issueId}`}
+                        projectId={projectId}
+                        issue={currentResult.issue}
+                        onAssigned={(updated) => {
                             setResult((current) =>
                                 current?.projectId === projectId &&
                                 current?.issueId === issueId

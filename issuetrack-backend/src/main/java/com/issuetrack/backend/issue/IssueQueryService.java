@@ -40,6 +40,12 @@ public class IssueQueryService {
                 .map(issue -> new IssueResponse(
                         issue.getId(),
                         issue.getProject().getId(),
+                        issue.getAssignee() == null
+                                ? null
+                                : issue.getAssignee().getId(),
+                        issue.getAssignee() == null
+                                ? null
+                                : issue.getAssignee().getDisplayName(),
                         issue.getTitle(),
                         issue.getDescription(),
                         issue.getStatus(),
@@ -72,6 +78,12 @@ public class IssueQueryService {
         return new IssueResponse(
                 issue.getId(),
                 issue.getProject().getId(),
+                issue.getAssignee() == null
+                        ? null
+                        : issue.getAssignee().getId(),
+                issue.getAssignee() == null
+                        ? null
+                        : issue.getAssignee().getDisplayName(),
                 issue.getTitle(),
                 issue.getDescription(),
                 issue.getStatus(),

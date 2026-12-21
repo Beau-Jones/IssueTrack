@@ -31,4 +31,18 @@ public interface ProjectMembershipRepository
             @Param("projectId") Long projectId,
             @Param("email") String email
     );
+
+    Optional<ProjectMembership> findByProject_IdAndUser_Email(
+            Long projectId,
+            String email
+    );
+
+    boolean existsByProject_IdAndUser_Id(
+            Long projectId,
+            Long userId
+    );
+
+    List<ProjectMembership> findByProject_IdOrderByIdAsc(
+            Long projectId
+    );
 }

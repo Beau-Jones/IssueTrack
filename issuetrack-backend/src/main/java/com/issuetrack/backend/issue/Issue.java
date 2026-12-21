@@ -37,6 +37,10 @@ public class Issue {
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assignee_id")
+    private User assignee;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -94,6 +98,10 @@ public class Issue {
         return createdAt;
     }
 
+    public User getAssignee() {
+        return assignee;
+    }
+
     public void updateDetails(
             String title,
             String description,
@@ -104,5 +112,9 @@ public class Issue {
         this.description = description;
         this.status = status;
         this.priority = priority;
+    }
+
+    public void assignTo(User assignee) {
+        this.assignee = assignee;
     }
 }
