@@ -21,7 +21,6 @@ export default function LoginForm({ onLogin }: LoginFormProps) {
         try {
             await login(email, password)
 
-            // Verify the authenticated session.
             const user = await getCurrentUser()
 
             setPassword('')
@@ -36,11 +35,11 @@ export default function LoginForm({ onLogin }: LoginFormProps) {
     }
 
     return (
-        <section>
-            <h2>Log in</h2>
+        <section className="auth-card">
+            <h2>Welcome back</h2>
 
-            <form onSubmit={handleSubmit}>
-                <div>
+            <form className="auth-form" onSubmit={handleSubmit}>
+                <div className="auth-field">
                     <label htmlFor="loginEmail">Email</label>
                     <input
                         id="loginEmail"
@@ -48,11 +47,13 @@ export default function LoginForm({ onLogin }: LoginFormProps) {
                         value={email}
                         onChange={(event) => setEmail(event.target.value)}
                         autoComplete="username"
+                        placeholder="you@example.com"
                         required
+                        disabled={loading}
                     />
                 </div>
 
-                <div>
+                <div className="auth-field">
                     <label htmlFor="loginPassword">Password</label>
                     <input
                         id="loginPassword"
@@ -60,16 +61,26 @@ export default function LoginForm({ onLogin }: LoginFormProps) {
                         value={password}
                         onChange={(event) => setPassword(event.target.value)}
                         autoComplete="current-password"
+                        placeholder="Enter your password"
                         required
+                        disabled={loading}
                     />
                 </div>
 
-                <button type="submit" disabled={loading}>
+                <button
+                    className="auth-submit"
+                    type="submit"
+                    disabled={loading}
+                >
                     {loading ? 'Logging in...' : 'Log in'}
                 </button>
             </form>
 
-            {error && <p role="alert">{error}</p>}
+            {error && (
+                <p className="auth-error" role="alert">
+                    {error}
+                </p>
+            )}
         </section>
     )
 }

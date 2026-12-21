@@ -37,53 +37,74 @@ export default function RegisterForm() {
     }
 
     return (
-        <section>
+        <section className="auth-card">
             <h2>Create an account</h2>
 
-            <form onSubmit={handleSubmit}>
-                <div>
+            <form className="auth-form" onSubmit={handleSubmit}>
+                <div className="auth-field">
                     <label htmlFor="displayName">Display name</label>
                     <input
                         id="displayName"
                         type="text"
                         value={displayName}
                         onChange={(event) => setDisplayName(event.target.value)}
+                        placeholder="Enter your name"
                         required
                         maxLength={100}
+                        autoComplete="name"
+                        disabled={loading}
                     />
                 </div>
 
-                <div>
+                <div className="auth-field">
                     <label htmlFor="email">Email</label>
                     <input
                         id="email"
                         type="email"
                         value={email}
                         onChange={(event) => setEmail(event.target.value)}
+                        placeholder="you@example.com"
                         required
+                        disabled={loading}
+                        autoComplete="email"
                     />
                 </div>
 
-                <div>
+                <div className="auth-field">
                     <label htmlFor="password">Password</label>
                     <input
                         id="password"
                         type="password"
                         value={password}
                         onChange={(event) => setPassword(event.target.value)}
+                        placeholder="At least 12 characters"
                         required
                         minLength={12}
                         autoComplete="new-password"
+                        disabled={loading}
                     />
                 </div>
 
-                <button type="submit" disabled={loading}>
-                    {loading ? 'Creating account...' : 'Register'}
+                <button
+                    className="auth-submit"
+                    type="submit"
+                    disabled={loading}
+                >
+                    {loading ? 'Creating account...' : 'Create account'}
                 </button>
             </form>
 
-            {error && <p role="alert">{error}</p>}
-            {success && <p role="status">{success}</p>}
+            {error && (
+                <p className="auth-error" role="alert">
+                    {error}
+                </p>
+            )}
+
+            {success && (
+                <p className="auth-success" role="status">
+                    {success}
+                </p>
+            )}
         </section>
     )
 }

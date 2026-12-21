@@ -11,6 +11,7 @@ import ProjectDetails from './components/ProjectDetails'
 import IssueDetails from './components/IssueDetails'
 import CreateIssuePage from './components/CreateIssuePage'
 import Home from './components/Home'
+import './Auth.css'
 
 function App() {
     const [currentUserEmail, setCurrentUserEmail] =
@@ -20,6 +21,7 @@ function App() {
     const [loggingOut, setLoggingOut] = useState(false)
     const [error, setError] = useState('')
     const [projectListRefreshKey, setProjectListRefreshKey] = useState(0)
+    const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
 
     useEffect(() => {
         let cancelled = false
@@ -53,6 +55,7 @@ function App() {
         try {
             await logout()
             setCurrentUserEmail(null)
+            setAuthMode('login')
         } catch (err) {
             setError(
                 err instanceof Error ? err.message : 'Logout failed'
@@ -64,36 +67,75 @@ function App() {
 
     if (checkingSession) {
         return (
-            <main>
-                <h1>IssueTrack</h1>
-                <p>Checking session...</p>
+            <main className="auth-page">
+                <div className="auth-container">
+                    <h1 className="auth-brand">IssueTrack</h1>
+                    <p>Checking session...</p>
+                </div>
             </main>
         )
     }
 
     if (!currentUserEmail) {
         return (
-            <main>
-                <h1>IssueTrack</h1>
+            <main className="auth-page">
+                <div className="auth-container">
+                    <h1 className="auth-brand">IssueTrack</h1>
 
-                <Routes>
-                    <Route
-                        path="/"
-                        element={
-                            <>
-                                <RegisterForm />
-                                <LoginForm onLogin={setCurrentUserEmail} />
-                            </>
-                        }
-                    />
+                    <Routes>
+                        <Route
+                            path="/"
+                            element={
+                                <>
+                                    {authMode === 'login' ? (
+                                        <LoginForm
+                                            onLogin={setCurrentUserEmail}
+                                        />
+                                    ) : (
+                                        <RegisterForm />
+                                    )}
 
-                    <Route
-                        path="*"
-                        element={<Navigate to="/" replace />}
-                    />
-                </Routes>
+                                    <p className="auth-switch">
+                                        {authMode === 'login' ? (
+                                            <>
+                                                Don't have an account?{' '}
+                                                <button
+                                                    type="button"
+                                                    className="auth-switch-button"
+                                                    onClick={() =>
+                                                        setAuthMode('register')
+                                                    }
+                                                >
+                                                    Create an account
+                                                </button>
+                                            </>
+                                        ) : (
+                                            <>
+                                                Already have an account?{' '}
+                                                <button
+                                                    type="button"
+                                                    className="auth-switch-button"
+                                                    onClick={() =>
+                                                        setAuthMode('login')
+                                                    }
+                                                >
+                                                    Log in
+                                                </button>
+                                            </>
+                                        )}
+                                    </p>
+                                </>
+                            }
+                        />
 
-                {error && <p role="alert">{error}</p>}
+                        <Route
+                            path="*"
+                            element={<Navigate to="/" replace />}
+                        />
+                    </Routes>
+
+                    {error && <p role="alert">{error}</p>}
+                </div>
             </main>
         )
     }
@@ -106,17 +148,24 @@ function App() {
             onLogout={handleLogout}
         >
             <Routes>
-                <Route path="/" element={<Home />} />
+                <Route
+                    path="/"
+                    element={<Home />}
+                />
 
                 <Route
                     path="/projects"
                     element={
                         <>
-                            <ProjectList refreshKey={projectListRefreshKey} />
+                            <ProjectList
+                                refreshKey={projectListRefreshKey}
+                            />
 
                             <CreateProjectForm
                                 onProjectCreated={() =>
-                                    setProjectListRefreshKey((current) => current + 1)
+                                    setProjectListRefreshKey(
+                                        (current) => current + 1
+                                    )
                                 }
                             />
                         </>
