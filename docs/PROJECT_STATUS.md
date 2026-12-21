@@ -1,11 +1,11 @@
 # IssueTrack — Project Status and Handoff
 
-- **Last updated:** December 19, 2026
+- **Last updated:** December 20, 2026
 - **Branch:** `main`
-- **Latest confirmed commit:** `d001601` — `Implement issue creation and retrieval` (Milestone 3). Previous: `d916179` (Milestone 2.5), `fd2288f` (Milestone 2), `c9dca63` (initial frontend).
-- **Current milestone:** **Milestone 4 — Issue Details and Editing** implemented end to end and manually verified; **pending final `clean verify` / build / lint and Git commit**. Includes issue-specific GET and PATCH endpoints, five retrieval and seven update integration tests, individual issue routes and editing UI.
-- **Latest backend tests:** `.\mvnw.cmd test` — **43 tests passed**, 0 failures/errors (December 19, 2026, 19:09 PST). **Run `clean verify` for the final Milestone 4 checkpoint.**
-- **Frontend status:** user confirmed **six single-issue navigation/retrieval checks** and **eight editing/persistence/cancellation checks** passed in the browser (December 19, 2026). A TypeScript nullable-result check was fixed during implementation. **Run `npm run build` and `npm run lint` for the final Milestone 4 checkpoint.**
+- **Latest confirmed commit:** `d70c8af` — `Implement issue details and editing` (Milestone 4); previous `d001601` (Milestone 3), `d916179` (Milestone 2.5), `fd2288f` (Milestone 2), `c9dca63` (initial frontend).
+- **Current milestone:** **Milestone 5 — Issue Discussions**, implemented in backend and frontend and manually verified; **pending final `clean verify` / frontend build and lint confirmation, docs replacement, and Git commit**.
+- **Latest backend tests:** `.\mvnw.cmd test` — **53 tests passed**, 0 failures/errors (December 20, 2026, 18:46 PST). These comprise 43 existing tests and 10 discussion tests. Run `clean verify` for final closure.
+- **Frontend status:** all **7 Milestone 5 browser checks passed**: discussion visible, empty state, post messages with author/timestamp, chronological ordering, refresh persistence, per-issue isolation, and editing regression (December 20, 2026). Final frontend build/lint confirmation still needed before commit.
 
 > This is a maintained handoff note, not a substitute for the code. When implementation and this file disagree, inspect the repository and update this file.
 
@@ -13,7 +13,7 @@
 
 IssueTrack is a **lightweight collaborative issue tracker**, inspired primarily by Jira's structured issue tracking and informed by Asana's approachable project navigation, task lists, and eventual board view. It should support a variety of projects without becoming a wholesale clone of either product. The goal is a **small, complete, well-engineered software engineering portfolio application**. Prioritize working end-to-end features, clear separation of concerns, relational modeling, authorization, meaningful tests, and deliberate design decisions. Avoid unnecessary infrastructure and feature sprawl.
 
-**Design decisions:** Develop **vertical slices** end to end across repository, service, controller, API/client, frontend components, and tests. Use the term **issue** for work items. Start with straightforward statuses, priorities, and assignments; include both list and board views later. Defer visual theme and polish until core workflows function. **Each issue will eventually contain one continuous, chronological Slack-like discussion** with author, message body, and timestamp. Nested reply threads and real-time chat are deferred; this feature is planned for Milestone 5, after issue editing.
+**Design decisions:** Develop **vertical slices** end to end across repository, service, controller, API/client, frontend components, and tests. Use the term **issue** for work items. Start with straightforward statuses, priorities, and assignments; include both list and board views later. Defer visual theme and polish until core workflows function. **Each issue contains one continuous, chronological Slack-like discussion** with author, message body, and timestamp (Milestone 5). Nested reply threads and real-time chat are deferred. A first cohesive UI/wireframe pass is planned **after Milestone 6**, rather than prematurely styling each feature.
 
 ## Stack and environment
 
@@ -85,7 +85,9 @@ Flyway migrations:
 3. `V3__create_project_memberships_table.sql`: membership links users and projects with `OWNER` / `MEMBER` role; uniqueness constraints, including one OWNER per project.
 4. `V4__create_issues_table.sql`: issue ID, project FK, title (<=200), optional description, status (`TODO`, `IN_PROGRESS`, `DONE`), priority (`LOW`, `MEDIUM`, `HIGH`), creator FK, creation timestamp. Database checks prevent blank titles / invalid status / priority; index on project_id. Flyway reported schema version 4 on December 19, 2026.
 
-Java entities and Spring Data repositories exist for `User`, `Project`, `ProjectMembership`, and `Issue`. `UserRepository` exposes `existsByEmail(String)` and `findByEmail(String)`. Issue has `@ManyToOne` relationships to `Project` and creator `User`; status and priority are string-mapped Java enums. `IssueRepository.findByProject_IdOrderByIdDesc(projectId)` and `findByIdAndProject_Id(issueId, projectId)` are derived queries. `Issue.updateDetails(title, description, status, priority)` updates only mutable issue fields; ID, project, creator and creation timestamp are not changed by this method. No V5 migration was required for Milestone 4.
+5. `V5__create_issue_messages_table.sql`: `issue_messages` with `id` identity PK, `issue_id` FK to issues, `author_id` FK to users, required text content (trimmed nonblank, maximum 2,000 characters), `created_at` timestamp, index on `(issue_id, created_at, id)`. The migration was included in the successful December 20 integration test run. No separate discussions table or parent message ID is needed for the one-conversation-per-issue design.
+
+Java entities and Spring Data repositories exist for `User`, `Project`, `ProjectMembership`, `Issue`, and `IssueMessage`. `UserRepository` exposes `existsByEmail(String)` and `findByEmail(String)`. Issue has `@ManyToOne` relationships to `Project` and creator `User`; status and priority are string-mapped Java enums. `IssueRepository.findByProject_IdOrderByIdDesc(projectId)` and `findByIdAndProject_Id(issueId, projectId)` are derived queries. `Issue.updateDetails(title, description, status, priority)` updates only mutable issue fields; ID, project, creator and creation timestamp are not changed by this method. No V5 migration was required for Milestone 4.
 
 ## Implemented backend features
 
@@ -123,9 +125,9 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - `POST /api/projects/{projectId}/issues`: authenticated and CSRF-protected; request requires a nonblank title (up to 200 characters) and optional description (up to 2,000 characters). `IssueCreationService` uses `ProjectQueryService.getProjectForUser(projectId, email)` to enforce membership **before** saving. Creator identity comes from Spring Security, not client input. Default status is `TODO`, priority `MEDIUM`. Returns HTTP 201 and an `IssueResponse` DTO; returns 404 for nonexistent or inaccessible projects.
 - `GET /api/projects/{projectId}/issues`: authenticated; `IssueQueryService` verifies membership and returns newest-ID-first issue DTOs for that project. Inaccessible/nonexistent project gets HTTP 404.
 - `IssueResponse` includes id, projectId, title, description, status, priority, createdBy email, and createdAt. Read mapping is done inside a read-only transaction to support LAZY relationships.
-- Controllers/services/repositories follow existing separation of concerns. Individual issue detail/edit operations were added in Milestone 4 (below). Assignment, discussion, and delete operations are not yet implemented.
+- Controllers/services/repositories follow existing separation of concerns. Individual issue detail/edit operations were added in Milestone 4 (below). Discussion was subsequently implemented in Milestone 5; assignment and delete operations remain unimplemented.
 
-### Individual issue retrieval and editing — implemented for Milestone 4, pending commit
+### Individual issue retrieval and editing — committed as `d70c8af`
 
 - `GET /api/projects/{projectId}/issues/{issueId}`: `IssueQueryService.getIssueForProject(projectId, issueId, email)` verifies project membership using `ProjectQueryService.getProjectForUser` before retrieving an issue with `IssueRepository.findByIdAndProject_Id`. Returns `IssueResponse`; 404 for inaccessible/nonexistent project or issue, 401 without a session. Prevents retrieving an issue through a different project's URL, even for members of both projects.
 - `PATCH /api/projects/{projectId}/issues/{issueId}`: `IssueUpdateService.updateIssue(projectId, issueId, request, email)` verifies membership and issue/project association, trims/checks title, applies `Issue.updateDetails(...)` to a managed entity under `@Transactional`, and returns `IssueResponse`. Hibernate dirty checking persists changes without an explicit save call.
@@ -133,7 +135,17 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - The PATCH endpoint currently accepts **all four editable fields at once**; despite the HTTP verb, it is not a sparse/partial-field patch. Issue ID, parent project, creator and creation timestamp are not editable. Authenticated project members may edit; finer-grained role permissions are deferred.
 - No additional Flyway migration was necessary.
 
-### Backend automated tests — last verified 43 passing
+### Issue discussion messages — Milestone 5 implemented, pending commit
+
+- `POST /api/projects/{projectId}/issues/{issueId}/messages` accepts `CreateIssueMessageRequest` (`content` required, nonblank, <=2,000 characters), is authenticated and CSRF-protected, returns HTTP **201** with `IssueMessageResponse`.
+- `GET /api/projects/{projectId}/issues/{issueId}/messages` returns HTTP **200** with a list of `IssueMessageResponse` ordered by `createdAt ASC, id ASC` (oldest first); an empty discussion returns `[]`.
+- `IssueMessage` JPA entity links each message to an `Issue` and `User` author with lazy `@ManyToOne` mappings; persists content and `Instant createdAt` timestamp. Messages do not support edits, deletes, replies or realtime delivery yet.
+- `IssueMessageRepository.findByIssue_IdOrderByCreatedAtAscIdAsc(issueId)` performs ordered issue-specific lookups.
+- `IssueMessageCreationService` and `IssueMessageQueryService` both verify the caller's project membership and check that the issue belongs to the specified project before writing or reading messages. Creation resolves the author from the authenticated email, **never** a client-supplied author ID. Read mapping happens within a read-only transaction to resolve author display names.
+- `IssueMessageResponse` contains `id`, `issueId`, `authorName` (from `User.displayName`), `content`, `createdAt`; the discussion UI shows a human-readable name instead of a numeric foreign key. `IssueMessageController` owns these dedicated routes independently of the general issue controller.
+- `IssueMessageIntegrationTest` adds **10 MockMvc integration tests**, covering posting and persistence, chronological retrieval, empty state, permissions, wrong-project access, missing issues, validation, CSRF, and authentication. **53 total backend tests passed** December 20, 2026.
+
+### Backend automated tests — last verified 53 passing
 
 - `IssuetrackBackendApplicationTests`: 1 startup/context test.
 - `ProjectMembershipRepositoryTest`: 1 relational persistence test.
@@ -144,10 +156,11 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - `IssueCreationIntegrationTest`: 5 issue creation, default-value, project-authorization and validation/security tests.
 - `IssueRetrievalIntegrationTest`: **10 tests** — original five for project issue lists plus five for individual issue retrieval: authorized success, nonmember denial, wrong project ID, missing issue ID, unauthenticated access.
 - `IssueUpdateIntegrationTest`: **7 tests** — successful PATCH with persisted values, nonmember denial without modification, wrong-project denial, unknown status enum rejection, blank title rejection, missing CSRF rejection, unauthenticated rejection.
+- `IssueMessageIntegrationTest`: **10 tests** — creating and retrieving messages, persistence, ordering, isolation and authorization, input validation and request security.
 
-**43 tests passed, 0 failures/errors, `BUILD SUCCESS`** on December 19, 2026 (`.\mvnw.cmd test`). Run `.\mvnw.cmd clean verify` for final Milestone 4 closure. Test integration emails are unique, and the tests use the separate `issuetrack_test` database.
+**53 tests passed, 0 failures/errors, `BUILD SUCCESS`** on December 20, 2026 (`.\mvnw.cmd test`). Run `.\mvnw.cmd clean verify` for final Milestone 5 closure. Test integration emails are unique, and the tests use the separate `issuetrack_test` database.
 
-## Implemented frontend — through Milestone 4 (Milestone 4 pending commit)
+## Implemented frontend — through Milestone 5 (Milestone 5 pending commit)
 
 - `issuetrack-frontend` scaffolded with React, TypeScript, Vite, npm, and ESLint; final theme/design intentionally deferred.
 - `vite.config.ts` proxies `/api` to Spring Boot at `localhost:8080`, avoiding cross-origin requests for development session cookies. If Vite logs `ECONNREFUSED` / HTTP 502, **check/restart Spring Boot**, not necessarily frontend code. Empty proxy error bodies can cause `response.json()` parsing errors in current `auth.ts`.
@@ -163,11 +176,14 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - `src/components/CreateIssueForm.tsx`: creates issues with title and optional description; handles loading/errors, displays a brief success message, and calls `onIssueCreated()` so the parent triggers list refresh.
 - `src/components/IssueDetails.tsx`: loads an issue from both route IDs, displays its details and metadata, links back to the project, and presents loading/not-found/error states. Cleans up stale loads on route change; uses ID-associated result state. An initial TS18047 nullable-result error was resolved by optional chaining on `result?.issueId`.
 - `IssueDetails.tsx` also contains `IssueContent` for display/edit mode and `IssueEditForm` for title, description, status and priority. On Save, PATCH returns the updated issue and the UI displays it without reload; Cancel discards unsaved field edits; server errors appear in the form; creator/time remain read-only.
+- `src/api/issueMessages.ts`: typed `IssueMessage`, `getIssueMessages(projectId, issueId)` GET, `createIssueMessage(projectId, issueId, content)` POST with CSRF token and same-origin credentials.
+- `src/components/IssueDiscussion.tsx`: on page mount, fetches issue-specific messages; shows loading, empty and error states; renders author display name, localized timestamp and multiline content oldest-first; supports message composition and posting; appends successful POST response to local React state without a full refetch. No polling/WebSockets.
+- `IssueDetails.tsx` renders `<IssueDiscussion>` beneath `<IssueContent>` for every authorized issue. A route-scoped React `key` resets component state when navigating to another issue.
 - Successfully tested in browser: registration, login, session restoration, logout; creation and automatic project-list refresh; navigation `/projects` ⇄ `/projects/4`; direct opening/refresh of `/projects/4`; browser Back/Forward; missing project ID gives a not-found message; logout/login still work. **Milestone 3 six checks passed:** project details displayed, initial empty issue state, new issue creation, immediate display with default TODO/MEDIUM, persistence after refresh, and project-specific issue separation.
 - Development PostgreSQL query verified project ID 4 `Website Redesign` belongs to `test@test.com` as OWNER. These are example dev records, not test fixtures.
-- `npm run build` and `npm run lint` passed in earlier route/project work. During Milestone 4 an initial build found `result` possibly null in `IssueDetails.tsx`; code was corrected. User reported **all six detail-page checks and eight editing-page checks passed**. Final `npm run build` and `npm run lint` verification for the complete Milestone 4 implementation is pending confirmation.
+- `npm run build` and `npm run lint` passed in earlier route/project work. During Milestone 4 an initial build found `result` possibly null in `IssueDetails.tsx`; code was corrected. User reported **all six detail-page checks and eight editing-page checks passed**. All seven Milestone 5 browser checks passed December 20, 2026 (empty discussion, posting, display names/timestamps, chronological ordering, persistence, issue separation, and editing still works). Final `npm run build` and `npm run lint` verification for Milestone 5 is pending confirmation.
 
-**Current limitations:** issues support create, list, detail and edit but not delete, assignment, discussion, filtering or board view. Issue-list presentation duplicates fields shown in individual issue pages; minimal starter styling; no separate login/register routes; basic API errors (including JSON parsing on empty non-JSON responses); no frontend automated tests; member management UI not yet present. Project membership is enforced on issue endpoints; fine-grained OWNER/MEMBER edit permissions will need consideration later. BrowserRouter deep-link deployment requires a server fallback to the frontend entry point (in addition to `/api` reverse-proxy routing).
+**Current limitations:** issues support create, list, detail, edit and issue-scoped discussions, but not delete, assignment, filtering or board view. Messages cannot be edited/deleted; no nested replies, auto-updating message feed, presence, typing indicators or notifications. Issue-list presentation duplicates fields shown in individual issue pages; minimal starter styling; no separate login/register routes; basic API errors (including JSON parsing on empty non-JSON responses); no frontend automated tests; member management UI not yet present. Project membership is enforced on issue endpoints; fine-grained OWNER/MEMBER edit permissions will need consideration later. BrowserRouter deep-link deployment requires a server fallback to the frontend entry point (in addition to `/api` reverse-proxy routing).
 
 ## Milestone 1 — first end-to-end workflow
 
@@ -213,7 +229,7 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - User confirmed **all six manual browser checks** December 19: project page loads, issue section displays, POST works, new issue immediately lists with TODO/MEDIUM defaults, refresh preserves issue, and issues remain isolated by project.
 - **Committed to `main` as `d001601` — `Implement issue creation and retrieval`.**
 
-## Milestone 4 — Issue Details and Editing (implemented and browser-verified; pending final checks and commit)
+## Milestone 4 — Issue Details and Editing (committed as `d70c8af`)
 
 - Added `IssueRepository.findByIdAndProject_Id(issueId, projectId)`; `IssueQueryService.getIssueForProject()`; and `GET /api/projects/{projectId}/issues/{issueId}`.
 - Added **five individual-retrieval integration tests**, growing the suite from 31 to 36.
@@ -223,16 +239,25 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - Added **seven issue-update integration tests**, growing the suite from 36 to **43 passed** (0 failures/errors) on December 19 at 19:09 PST.
 - Added `UpdateIssueRequest` and `updateIssue()` to the frontend API; `IssueEditForm` and `IssueContent` to `IssueDetails.tsx`. The form supports title/description changes, status transitions (`TODO`, `IN_PROGRESS`, `DONE`), priority (`LOW`, `MEDIUM`, `HIGH`), Save/Cancel and error/success messages.
 - User confirmed **all eight browser checks**: detail load, populated edit form, field/status/priority changes, successful save, persistence after refresh, transition to DONE, Cancel discarding changes, and project list reflecting updates.
-- **Before committing:** run final backend `.\mvnw.cmd clean verify`, frontend `npm run build` and `npm run lint`; replace local `docs/PROJECT_STATUS.md` with this updated document; review staged changes and commit. Last confirmed Git checkpoint is `d001601` (Milestone 3). No Milestone 4 commit hash has yet been reported.
+- **Committed to `main` as `d70c8af` — `Implement issue details and editing`.**
+
+## Milestone 5 — Issue Discussions (implemented; pending final checks and commit)
+
+- Added Flyway V5 `issue_messages` table, `IssueMessage` entity, issue/author `@ManyToOne` relationships, ordered repository method, request/response DTOs, transactional create/query services and dedicated `IssueMessageController` with POST and GET endpoints.
+- Each issue holds a **single chronological conversation**, not subthreads. Authors are derived from authentication. Project membership and issue/project matching are enforced before reads and writes. UI shows `User.displayName`.
+- Added **10 integration tests** in `IssueMessageIntegrationTest`; total **53 tests passed** (0 failures/errors) on December 20, 2026.
+- Added `src/api/issueMessages.ts` and `src/components/IssueDiscussion.tsx`; rendered discussion inside `IssueDetails.tsx` below issue details/edit form.
+- User verified **all 7 browser checks**: empty discussion state, posting with name/timestamp, consecutive messages ordered oldest first, persistence after refresh, separate issue discussions, and issue-editing regression.
+- **Before committing:** run final backend `clean verify`, frontend `npm run build` and `npm run lint`, replace local `docs/PROJECT_STATUS.md` with this document, review `git diff --cached`, then commit. No Milestone 5 commit hash has yet been reported.
 
 ## Next implementation tasks
 
-1. **Close Milestone 4:** confirm final clean verification/build/lint, review staged changes for secrets/unintended files, update status doc and commit.
-2. **Milestone 5 — Issue Discussions:** add **one continuous chronological discussion per issue**, with messages containing issue, author, body and timestamp; REST POST/list endpoints, membership checks, integration tests, and a chat-like interface within issue details. Start with regular refresh/retrieval after sending; **no nested replies, WebSockets, presence, or typing indicators** for now.
-3. **Milestone 6 — Membership and Assignments:** project owners can add/manage project members; assign issues to valid project members; enforce relevant permissions; verify API, database, frontend and security.
-4. **Later:** compact issue-list presentation, filters, list/board views, design polish, focused frontend tests, better API error handling, CI, deployment configuration, and portfolio README. Configure hosting for SPA deep links.
+1. **Close Milestone 5:** final verification, docs and clean milestone commit.
+2. **Milestone 6 — Membership and Assignments:** project owners add/manage project members; assign issues to existing project members; enforce role and membership restrictions across backend and UI; integration tests and browser checks.
+3. **Milestone 7 — First cohesive UI pass:** establish structural wireframes, primary navigation and a compact project issue list; design around working project, issue, discussion and membership workflows before visual polish.
+4. **Later:** list/board views, issue filters, limited frontend tests, better API error handling, CI/CD and deployment, portfolio README; add nested threads and real-time capabilities only if needed.
 
-Avoid configurable workflow engines, notifications, complex automations, sprints, and integrations prematurely. Implement project-membership checks alongside issue endpoints, not as a later security retrofit.
+Avoid configurable workflow engines, notifications, complex automations, sprints and integrations prematurely. Keep project-membership checks alongside features, not as an afterthought.
 
 ## Working style and decisions
 

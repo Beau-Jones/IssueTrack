@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { getIssue, updateIssue, type Issue } from '../api/issues'
+import IssueDiscussion from './IssueDiscussion'
 
 interface IssueLoadResult {
     projectId: string
@@ -276,19 +277,27 @@ export default function IssueDetails() {
             ) : currentResult.error ? (
                 <p role="alert">{currentResult.error}</p>
             ) : currentResult.issue ? (
-                <IssueContent
-                    key={`${projectId}:${issueId}`}
-                    projectId={projectId}
-                    issue={currentResult.issue}
-                    onIssueUpdated={(updated) => {
-                        setResult((current) =>
-                            current?.projectId === projectId &&
-                            current?.issueId === issueId
-                                ? { ...current, issue: updated }
-                                : current
-                        )
-                    }}
-                />
+                <>
+                    <IssueContent
+                        key={`${projectId}:${issueId}`}
+                        projectId={projectId}
+                        issue={currentResult.issue}
+                        onIssueUpdated={(updated) => {
+                            setResult((current) =>
+                                current?.projectId === projectId &&
+                                current?.issueId === issueId
+                                    ? { ...current, issue: updated }
+                                    : current
+                            )
+                        }}
+                    />
+
+                    <IssueDiscussion
+                        key={`${projectId}:${issueId}`}
+                        projectId={projectId}
+                        issueId={issueId}
+                    />
+                </>
             ) : null}
         </section>
     )
