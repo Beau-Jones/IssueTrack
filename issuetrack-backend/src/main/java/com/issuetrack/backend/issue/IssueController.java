@@ -7,7 +7,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.CurrentSecurityContext;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.bind.annotation.PatchMapping;
 
 import java.util.List;
 
@@ -102,6 +101,22 @@ public class IssueController {
                 projectId,
                 issueId,
                 request,
+                authentication.getName()
+        );
+    }
+
+    @PatchMapping("/{issueId}/status")
+    public IssueResponse updateIssueStatus(
+            @PathVariable Long projectId,
+            @PathVariable Long issueId,
+            @Valid @RequestBody UpdateIssueStatusRequest request,
+            @CurrentSecurityContext(expression = "authentication")
+            Authentication authentication) {
+
+        return issueUpdateService.updateIssueStatus(
+                projectId,
+                issueId,
+                request.status(),
                 authentication.getName()
         );
     }

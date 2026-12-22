@@ -1,11 +1,11 @@
 # IssueTrack — Project Status and Handoff
 
-- **Last updated:** December 20, 2026
+- **Last updated:** December 21, 2026
 - **Branch:** `main`
-- **Latest confirmed commit:** `778e114` — `Implement project membership and issue assignments` (Milestone 6). Previous: `0161ecc` (Milestone 5), `d70c8af` (Milestone 4), `d001601` (Milestone 3), `d916179` (Milestone 2.5), `fd2288f` (Milestone 2), `c9dca63` (initial frontend).
-- **Current milestone:** **Milestone 7 — First UI Design Pass**: implemented and frontend/browser verified. **Documentation update and Milestone 7 Git commit remain pending.** No new backend endpoints or migrations in Milestone 7.
-- **Latest confirmed backend tests:** `.\mvnw.cmd test` — **77 tests passed**, 0 failures/errors (December 20, 2026, 20:33 PST), after implementing membership and assignment. A subsequent `clean verify` result has not been provided in the current handoff; do not claim one passed without checking. Milestone 7 changed frontend only.
-- **Latest frontend verification:** user confirmed `npm run build` and `npm run lint` pass, and manually verified new issue creation/navigation, issue-list update, editing, assignment, and discussions after the Milestone 7 changes. Earlier Milestone 6 browser checks also passed (**8/8 membership**, **9/9 assignment**).
+- **Latest confirmed commit:** `fed8410` — `Redesign authentication pages` (Milestone 7 follow-up). Previous: `c2af669` — `Complete first UI design pass` (Milestone 7); `778e114` (Milestone 6); `0161ecc` (Milestone 5); `d70c8af` (Milestone 4); `d001601` (Milestone 3); `d916179` (Milestone 2.5); `fd2288f` (Milestone 2).
+- **Current milestone:** **Milestone 8 — Interactive Kanban Board**: implementation completed and working in the browser; **final post-cleanup smoke check, documentation replacement, and Git commit remain pending**. Do not claim a Milestone 8 commit hash until reported.
+- **Latest backend verification:** `.\mvnw.cmd test` — **86 tests passed**, 0 failures/errors, `BUILD SUCCESS` (December 21, 2026, 18:37 PST). Nine new `IssueStatusUpdateIntegrationTest` cases are included. A new `clean verify` result was not supplied.
+- **Latest frontend verification:** user confirmed `npm run build` and `npm run lint` passed after cleaning up `IssueBoard.tsx`; user also confirmed drag-and-drop and optimistic movement worked correctly in Firefox before the final cleanup. Confirm persistence and interaction in a brief final browser smoke test after cleanup.
 
 > This is a maintained handoff note, not a substitute for the code. When implementation and this file disagree, inspect the repository and update this file.
 
@@ -13,13 +13,13 @@
 
 IssueTrack is a **lightweight collaborative issue tracker**, inspired primarily by Jira's structured issue tracking and informed by Asana's approachable project navigation, task lists, and eventual board view. It should support a variety of projects without becoming a wholesale clone of either product. The goal is a **small, complete, well-engineered software engineering portfolio application**. Prioritize working end-to-end features, clear separation of concerns, relational modeling, authorization, meaningful tests, and deliberate design decisions. Avoid unnecessary infrastructure and feature sprawl.
 
-**Design decisions:** Develop **vertical slices** end to end across repository, service, controller, API/client, frontend components, and tests. Use the term **issue** for work items. Start with straightforward statuses, priorities, and assignments; include both list and board views later. Prioritize functionality before elaborate visual polish. **Each issue contains one continuous, chronological Slack-like discussion** with author, message body, and timestamp (Milestone 5). Nested reply threads and real-time chat are deferred. **Milestone 7 delivered a cohesive first UI pass**: neutral light styling, persistent app shell and project sidebar, compact lists, a two-column issue workspace, and a dedicated issue creation page. Further interaction refinements are deferred.
+**Design decisions:** Develop **vertical slices** end to end across repository, service, controller, API/client, frontend components, and tests. Use the term **issue** for work items. Start with straightforward statuses, priorities, and assignments; include both list and board views later. Prioritize functionality before elaborate visual polish. **Each issue contains one continuous, chronological Slack-like discussion** with author, message body, and timestamp (Milestone 5). Nested reply threads and real-time chat are deferred. **Milestone 7 delivered a cohesive first UI pass**: neutral light styling, persistent app shell and project sidebar, compact lists, a two-column issue workspace, a dedicated issue creation page, and a centered login/registration experience. **Milestone 8 added a List/Board toggle and an interactive drag-and-drop Kanban board**, backed by a narrow status-update endpoint. Issue creation still defaults to `TODO` / `MEDIUM`; customizing those during creation was intentionally deferred.
 
 ## Stack and environment
 
 - **Backend:** Java (Maven target 21), Spring Boot **4.1.2**, Spring MVC, Spring Security, Spring Data JPA, Hibernate, Maven wrapper.
 - **Database:** PostgreSQL **17** running in Docker Compose, Flyway versioned migrations.
-- **Frontend:** React + TypeScript + Vite **8.4.4**, ESLint, npm; **React Router** (`react-router`, Declarative Mode with `BrowserRouter`). Vite project scaffolded with `react-ts`; Vite DevTools was declined.
+- **Frontend:** React + TypeScript + Vite **8.4.4**, ESLint, npm; **React Router** (`react-router`, Declarative Mode with `BrowserRouter`); **dnd-kit** (`@dnd-kit/react`, `@dnd-kit/dom`, plus collision utilities) for Kanban dragging. Vite project scaffolded with `react-ts`; Vite DevTools was declined.
 - **Local tooling:** Windows PowerShell, Node.js **26.15.1**, npm **11.21.3**, IntelliJ IDEA.
 - **Repository root:** `D:\projects\IssueTrack`.
 - **Backend directory:** `issuetrack-backend`; dev API `http://localhost:8080`.
@@ -147,7 +147,7 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - `IssueMessageResponse` contains `id`, `issueId`, `authorName` (from `User.displayName`), `content`, `createdAt`; the discussion UI shows a human-readable name instead of a numeric foreign key. `IssueMessageController` owns these dedicated routes independently of the general issue controller.
 - `IssueMessageIntegrationTest` adds **10 MockMvc integration tests**, covering posting and persistence, chronological retrieval, empty state, permissions, wrong-project access, missing issues, validation, CSRF, and authentication. **53 total backend tests passed** December 20, 2026.
 
-### Project membership management — Milestone 6 implemented, pending commit
+### Project membership management — Milestone 6 committed as `778e114`
 
 - Reused existing `ProjectMembership` (`User`, `Project`, `MembershipRole`, `joinedAt`) and membership database model from V3; **no additional migration required for project membership**.
 - Extended `ProjectMembershipRepository` with `findByProject_IdAndUser_Email` (inspect caller's role), `existsByProject_IdAndUser_Id` (prevent duplicate adds and validate assignees), and `findByProject_IdOrderByIdAsc` (ordered member roster).
@@ -156,7 +156,7 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - Dedicated `ProjectMembershipController` handles the two HTTP operations, delegating authorization and business logic to the services.
 - `ProjectMembershipIntegrationTest` grew by **14 tests** total: eight for member creation and role/security cases; six more for member roster retrieval. Suite increased from **53 to 67 passing tests** before assignments.
 
-### Issue assignment — Milestone 6 implemented, pending commit
+### Issue assignment — Milestone 6 committed as `778e114`
 
 - `Issue.assignee` is an optional lazy `@ManyToOne User` and `Issue.assignTo(User)` sets or clears it. Flyway V6 adds `assignee_id` FK and index.
 - `IssueResponse` now exposes nullable `assigneeId` and `assigneeName` in addition to existing fields. Updated `IssueController`'s creation mapping, both `IssueQueryService` mappings, and `IssueUpdateService` response mapping. New issues begin unassigned; detail edits preserve the existing assignee.
@@ -164,7 +164,14 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - `IssueAssignmentService` makes the change via `issue.assignTo(assignee)` inside `@Transactional`; JPA dirty checking persists it. Returns updated `IssueResponse` with assignee name/ID.
 - `IssueAssignmentIntegrationTest` adds **10 tests** for valid assignment, persistence, member/owner behavior, unassignment, outsider assignees, wrong-project access, missing issues, CSRF and authentication. Suite grew from 67 to **77 passing tests**.
 
-### Backend automated tests — last verified 77 passing
+### Dedicated issue status updates — Milestone 8 implemented, pending commit
+
+- Added `UpdateIssueStatusRequest(@NotNull IssueStatus status)` and `PATCH /api/projects/{projectId}/issues/{issueId}/status` to `IssueController`, using `@Valid` and the authenticated user's email from Spring Security.
+- Extended `IssueUpdateService` with `updateIssueStatus(projectId, issueId, status, email)` and refactored shared authorized issue retrieval and `IssueResponse` mapping. Both OWNER and MEMBER project participants may change status; nonmembers and wrong-project requests return 404. Unauthenticated/CSRF-invalid requests remain blocked.
+- The status update changes **only** `IssueStatus` while preserving title, description, priority, creator, and assignee. It runs within `@Transactional` and uses JPA dirty checking. No migration was needed. The existing all-fields issue update endpoint continues to work.
+- Added **nine** `IssueStatusUpdateIntegrationTest` tests: owner update and preservation of other fields/assignee, member update, nonmember denial, wrong-project isolation, omitted/null/invalid status (400), missing CSRF (403), and unauthenticated request (401). The suite increased from **77 to 86 passing tests**.
+
+### Backend automated tests — last verified 86 passing
 
 - `IssuetrackBackendApplicationTests`: 1 startup/context test.
 - `ProjectMembershipRepositoryTest`: 1 relational persistence test.
@@ -175,31 +182,34 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - `IssueCreationIntegrationTest`: 5 issue creation, default-value, project-authorization and validation/security tests.
 - `IssueRetrievalIntegrationTest`: **10 tests** — original five for project issue lists plus five for individual issue retrieval: authorized success, nonmember denial, wrong project ID, missing issue ID, unauthenticated access.
 - `IssueUpdateIntegrationTest`: **7 tests** — successful PATCH with persisted values, nonmember denial without modification, wrong-project denial, unknown status enum rejection, blank title rejection, missing CSRF rejection, unauthenticated rejection.
+- `IssueStatusUpdateIntegrationTest`: **9 tests** — dedicated status PATCH, owner/member authorization, persistence and unchanged fields/assignee, wrong-project and nonmember denial, invalid/missing/null status, CSRF and authentication.
 - `IssueMessageIntegrationTest`: **10 tests** — creating and retrieving messages, persistence, ordering, isolation and authorization, input validation and request security.
 - `ProjectMembershipIntegrationTest`: **14 tests** — eight create-member tests and six GET member roster tests, covering owner-only writes, member reads, registration checks, duplicate prevention, authorization and CSRF.
 - `IssueAssignmentIntegrationTest`: **10 tests** — assignment, reassignment/unassignment, persistence, project membership restrictions, isolation and request security.
 
-**77 tests passed, 0 failures/errors, `BUILD SUCCESS`** on December 20, 2026 at 20:33 PST (`.\mvnw.cmd test`). This remains the latest confirmed backend run. The outcome of a subsequent `.\mvnw.cmd clean verify` has not been supplied in this handoff. Test integration emails are unique, and the tests use the separate `issuetrack_test` database. Milestone 7 did not change backend code.
+**86 tests passed, 0 failures/errors, `BUILD SUCCESS`** on December 21, 2026 at 18:37 PST (`.\mvnw.cmd test`). The outcome of a subsequent `.\mvnw.cmd clean verify` has not been supplied. Test integration emails are unique, and tests use the separate `issuetrack_test` database.
 
-## Implemented frontend — through Milestone 7 (Milestone 7 pending commit)
+## Implemented frontend — through Milestone 8 (Milestone 8 pending commit)
 
 - **Application foundation:** React + TypeScript + Vite, React Router `BrowserRouter`, and ESLint. `vite.config.ts` proxies `/api` to Spring Boot at `localhost:8080` for same-origin session/CSRF behavior. If Vite reports `ECONNREFUSED` / HTTP 502, check whether Spring Boot is running; a blank proxy error body can also trigger a JSON parse error in the current auth client.
-- **Authentication:** `src/api/auth.ts`, `RegisterForm.tsx`, and `LoginForm.tsx` support registration, CSRF-aware session login, current-user lookup, and logout. `App.tsx` restores sessions with `/api/auth/me`. The login/register screen is not yet given the full authenticated app layout.
+- **Authentication:** `src/api/auth.ts`, `RegisterForm.tsx`, and `LoginForm.tsx` support registration, CSRF-aware session login, current-user lookup, and logout. `App.tsx` restores sessions with `/api/auth/me`. Milestone 7 follow-up (`fed8410`) redesigned unauthenticated `/` as a centered `IssueTrack` brand + card with login shown by default and a switch to registration; `src/Auth.css` styles both forms. Registration success and sign-in were manually checked.
 - **Routes (`src/App.tsx`):** authenticated `/` → `Home`; `/projects` → project overview and inline project creation; `/projects/:id` → project workspace; **`/projects/:projectId/issues/new` → dedicated issue creation**; `/projects/:projectId/issues/:issueId` → individual issue workspace. Authenticated unmatched paths redirect to `/projects`; unauthenticated users see the login/register screen at `/` and other paths redirect there. `src/main.tsx` wraps `App` with `BrowserRouter`.
 - **Application shell:** `src/components/AppShell.tsx` and `.css` render a header with IssueTrack brand, current email, logout, left navigation for Home and Projects, and a persistent list of the user's projects. `SidebarProjects.tsx` loads the membership-filtered project list and highlights the current project. `projectListRefreshKey` in `App.tsx` refreshes the sidebar and overview following project creation.
 - **Home:** `Home.tsx` and `.css` provide a welcome heading, a project count retrieved from the API, and a link to the Projects overview.
 - **Project overview:** `src/api/projects.ts` implements authenticated create/list/get operations. `ProjectList.tsx` and `.css` display a responsive grid of linked project cards, with loading, error, and empty states. `CreateProjectForm.tsx` and `.css` retain the project creation form on `/projects`, with a success link and callback that refreshes the project list/sidebar.
 - **Project workspace:** `ProjectDetails.tsx` and `.css` load the authorized project by route ID, guard against stale fetches, and display project name/description, an issue table, and a project member roster. The old inline issue creation form was **removed** in Milestone 7; the issue table heading now has a **+ New Issue** link. The old issue-list refresh key is no longer needed for issue creation because returning from the separate route remounts the project view.
-- **Issue list:** `IssueList.tsx` and `.css` render compact columns for issue title, status, priority, and assignee; titles link to individual issue pages. Statuses use small colored pills. Loading, empty, and error states remain. The header links to `/projects/${projectId}/issues/new`.
+- **Issue list and board:** `IssueList.tsx` and `.css` own a single project issue fetch and a List/Board toggle. List renders compact columns for issue title, status, priority and assignee with clickable titles; Board receives the same data. The header retains `/projects/${projectId}/issues/new`. `IssueBoard.tsx` and `.css` show To do / In progress / Done columns and issue counts. Each column sorts by **HIGH → MEDIUM → LOW**, then **oldest creation date first**, then issue ID; there is no persisted custom ordering.
+- **Drag-and-drop:** `IssueBoard.tsx` uses dnd-kit `DragDropProvider`, `useDraggable`, and `useDroppable`; Firefox pointer interaction uses a small activation distance, drop targeting uses `closestCenter`, and the default drop animation is disabled to avoid visual snap/fly-off. A custom `DragOverlay` was attempted but caused missing drop targets, so the working implementation uses dnd-kit default feedback. Cards remain linked to issue details; the redundant per-card Move to dropdown was removed. The board delegates status changes to `IssueList`, rather than fetching/updating on its own.
+- **Optimistic status updates:** `src/api/issues.ts` provides `updateIssueStatus()` with same-origin credentials and CSRF header. `IssueList` immediately moves the issue in React state on drop, then replaces it with the server response. Failed requests roll back to the prior issue and display an error. Status changes are blocked while a save is pending. Other fields are not sent to the status endpoint.
 - **Dedicated issue creation:** `CreateIssuePage.tsx` and `.css` render a page header, Back to project link, and a white form card. `CreateIssueForm.tsx` and `.css` retain the authenticated create API, required title, optional description, validation/loading/error behavior, and `onIssueCreated()` callback. Its Create issue and Cancel controls share a row; successful creation navigates back to `/projects/${projectId}`, where the issue appears in the table.
 - **Issue details:** `src/api/issues.ts` provides typed issue list/detail/create/update/assignment operations, including nullable `assigneeId` and `assigneeName`; writes use CSRF headers. `IssueDetails.tsx` and `.css` organize the page into a header and responsive **two-column workspace**. Main column: description/edit controls and issue discussion in separate cards. Right panel: status, priority, assignment, creator, and creation timestamp. `IssueEditForm` retains title, description, status, priority editing with Save/Cancel and server error handling; response state updates without reload. Route-specific keys/state prevent stale issue content when navigating.
 - **Issue discussions:** `src/api/issueMessages.ts` and `IssueDiscussion.tsx` fetch and render issue-specific chronological messages with display names, timestamps and multiline content, and support posting new messages; successful POST appends without a full refetch. The discussion now appears within the left column of the issue workspace. No realtime feed or nested threads.
 - **Project membership:** `src/api/projectMembers.ts`, `ProjectMembers.tsx`, and `.css` display a styled member table (name, email, OWNER/MEMBER role). The add-member form is visible only to an owner, while server-side authorization remains authoritative. **8/8 Milestone 6 membership browser checks passed**, including distinct accounts and cross-account access.
 - **Issue assignment:** `IssueAssignment.tsx` loads project members, displays the current assignee, and offers a member/unassigned dropdown with a Save assignment button. It lives inside the properties panel, calls the assignment API, and updates the parent issue state. **9/9 Milestone 6 assignment browser checks passed**, covering persistence, cross-account visibility, reassignment, unassignment, and existing features.
 - **First-pass visual system:** global `src/index.css`, `AppShell.css`, and per-component styles implement a restrained light background, white cards/tables, slate buttons, blue links, consistent headings and form controls, status pills, and responsive grids. The prior Vite starter theme was removed. No racing-themed logo has been incorporated into the application yet.
-- **Verification:** User confirmed Milestone 7 frontend `npm run build` and `npm run lint` passed and manually checked creation and return navigation, new issue listing, editing, assignment, and discussion. Browser screenshots confirmed the Projects grid, project workspace, issue workspace, and New Issue form. No frontend automated tests have been added yet.
+- **Verification:** Milestone 7 frontend build/lint and browser workflows passed; centered login/registration were subsequently checked and committed as a follow-up. During Milestone 8, user confirmed drag/drop targeting, status movement and later optimistic behavior working in Firefox. Following removal of debug logging, **frontend `npm run build` and `npm run lint` passed**. A final browser smoke check following cleanup should verify drop/persistence, direct issue links, and list/board consistency. No frontend automated tests have been added yet.
 
-**Current limitations:** issue deletion, filters, board view, direct property editing, richer member controls (removal/invitations/role changes/ownership transfer), message editing/deletion, realtime discussions, notifications, and frontend automated tests remain unimplemented. The assignment form still requires an explicit Save action, while status/priority are edited through the issue Edit form. Authentication forms have not received the same design pass as authenticated pages. API error handling can be improved; BrowserRouter production deployment requires SPA fallback routing in addition to the `/api` proxy.
+**Current limitations:** issue deletion, search/filtering, direct issue property editing, richer member controls (removal/invitations/role changes/ownership transfer), message editing/deletion, realtime discussions, notifications, and frontend automated tests remain unimplemented. The assignment form still requires an explicit Save action. New issue creation currently accepts title/description only and defaults to To do / Medium by design. Board ordering is computed, not manually persisted; keyboard/touch drag accessibility and mobile layout need dedicated verification before 1.0. API error handling can be improved; BrowserRouter production deployment requires SPA fallback routing in addition to the `/api` proxy.
 
 ## Milestone 1 — first end-to-end workflow
 
@@ -277,7 +287,7 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - Frontend extended `src/api/issues.ts` and added `IssueAssignment.tsx` to individual issue details. User verified **9/9 assignment browser checks**: initial display, member selector, assignment, immediate updates, refresh persistence, cross-account visibility, reassignment, unassignment, and editing/discussion regression.
 - **Committed to `main` as `778e114` — `Implement project membership and issue assignments`.** The latest specifically documented backend test run is 77 passed on December 20; no later `clean verify` result is asserted here.
 
-## Milestone 7 — First UI Design Pass (implemented and verified; pending commit)
+## Milestone 7 — First UI Design Pass (committed as `c2af669`, with auth follow-up `fed8410`)
 
 - Introduced `AppShell` with consistent top bar, Home/Projects navigation, persistent project shortcuts, and selected-state styling.
 - Added a simple Home dashboard with project count; redesigned the `/projects` listing into responsive project cards while retaining inline project creation.
@@ -286,13 +296,25 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - Moved issue creation out of `ProjectDetails` to `/projects/:projectId/issues/new`. The issue list now has a **+ New Issue** button; the dedicated page reuses `CreateIssueForm`, offers Back/Cancel navigation, and redirects to the project after successful creation.
 - Added component-specific styles and mobile-responsive layouts. Visual direction: neutral white/light-gray surfaces, restrained slate buttons, blue links, and uncluttered form/table presentation.
 - **Verification confirmed by user:** frontend build and lint pass; new issue creation/redirect and table appearance work; existing issue editing, assignment and discussion remain functional. This was a frontend-only milestone; existing backend test baseline remains 77 passing.
-- **Pending:** replace `docs/PROJECT_STATUS.md` with this version, inspect the Git diff/status and commit Milestone 7. **No Milestone 7 commit has been reported yet.**
+- **Committed:** `c2af669` — `Complete first UI design pass` (25 files changed; clean working tree reported). Follow-up `fed8410` — `Redesign authentication pages` implemented a login-first centered card, shared `Auth.css`, and registration toggle; user verified both views and login. Both commits are on `main`.
 
-## Next implementation tasks
+## Milestone 8 — Interactive Kanban Board (implemented and verified; pending commit)
 
-1. **Close Milestone 7:** update this handoff file, review staged changes and create a clean Git commit for the first UI design pass.
-2. **Choose the next functional milestone:** likely candidates include issue filtering/search and a board view; prioritize the smallest valuable end-to-end feature and agree on scope before building.
-3. **Later functionality and hardening:** member removal/invitations and role management (if justified), frontend automated tests, improved API error handling, CI/CD and deployment, polished portfolio README, and potential direct editing of issue properties. Add nested discussion threads and realtime capabilities only if justified.
+- Added a List/Board toggle using one set of issues retrieved by `IssueList.tsx`; `IssueBoard.tsx` groups cards by their existing status (`TODO`, `IN_PROGRESS`, `DONE`) with counts and links to issue details.
+- Board sorts each status column by High, Medium, Low; ties are ordered oldest first by `createdAt`, with ID as the final tiebreaker. No manual within-column ordering is stored.
+- Implemented a dedicated CSRF-protected, authenticated `PATCH /api/projects/{projectId}/issues/{issueId}/status` endpoint. `UpdateIssueStatusRequest` validates required enum input, and `IssueUpdateService` enforces the same project membership and issue/project isolation as full editing, without overwriting other issue fields.
+- Added **nine** status endpoint integration tests; the full backend suite passed **86/86** on December 21, 2026, 18:37 PST.
+- Implemented dnd-kit drag/drop across status columns with visual target highlighting, controlled status updates, and no dependency on stored column order. After testing and debugging the built-in feedback and custom overlay approaches in Firefox, retained the **working default-feedback** implementation and disabled its drop animation.
+- Added **optimistic UI updates** in `IssueList.tsx`: card changes column immediately, backend confirms, and errors restore the original issue and display a message. Users reported the final interaction worked correctly. The per-card status dropdown was removed to keep the board clean; issue details still support status editing.
+- **Final cleanup:** removed temporary `console.log` and debugger plugin; frontend `npm run build` and `npm run lint` passed afterward. Before committing, confirm status persistence after refresh and click-through behavior once more. **Milestone 8 is not yet committed.**
+
+## Roadmap to IssueTrack 1.0
+
+1. **Close Milestone 8:** final board smoke check, replace this handoff document, inspect/stage changes, and commit the interactive Kanban board.
+2. **Milestone 9 — Filtering and Search:** client-side title search plus status, priority and assignee filters, applied consistently to List and Board.
+3. **Milestone 10 — Workflow Improvements:** faster status/priority and assignment editing, issue deletion with appropriate authorization and confirmation; maintain focused scope.
+4. **Milestone 11 — Frontend Testing and CI:** meaningful UI tests for critical workflows and GitHub Actions checks for backend tests, frontend build, and lint.
+5. **Milestone 12 — Deployment and Official 1.0 MVP Release:** production configuration/security, deployable working instance, README/architecture/screenshots, release verification, and tag `v1.0.0`. This is the **planned endpoint of primary IssueTrack development**; later enhancements are optional.
 
 Avoid configurable workflow engines, notifications, complex automations, sprints and integrations prematurely. Keep project-membership checks alongside features, not as an afterthought.
 

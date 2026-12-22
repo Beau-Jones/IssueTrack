@@ -1,7 +1,12 @@
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { getIssues, type Issue } from '../api/issues'
+import {
+    getIssues,
+    updateIssueStatus,
+    type Issue,
+} from '../api/issues'
+import IssueBoard from './IssueBoard'
 import './IssueList.css'
 
 interface IssueListProps {
@@ -15,6 +20,8 @@ interface IssueLoadResult {
     issues: Issue[]
     error: string
 }
+
+type IssueView = 'list' | 'board'
 
 const statusLabels: Record<Issue['status'], string> = {
     TODO: 'To do',
@@ -33,6 +40,9 @@ export default function IssueList({
                                       refreshKey,
                                   }: IssueListProps) {
     const [result, setResult] = useState<IssueLoadResult | null>(null)
+    const [view, setView] = useState<IssueView>('list')
+    const [updatingIssueId, setUpdatingIssueId] = useState<number | null>(null)
+    const [statusError, setStatusError] = useState('')
 
     useEffect(() => {
         let cancelled = false
@@ -54,9 +64,10 @@ export default function IssueList({
                         projectId,
                         refreshKey,
                         issues: [],
-                        error: err instanceof Error
-                            ? err.message
-                            : 'Failed to load issues',
+                        error:
+                            err instanceof Error
+                                ? err.message
+                                : 'Failed to load issues',
                     })
                 }
             })
@@ -72,18 +83,142 @@ export default function IssueList({
             ? result
             : null
 
+
+    async function handleStatusChange(
+        issueId: number,
+        nextStatus: Issue['status']
+    ) {
+        const issue = currentResult?.issues.find(
+            (item) => item.id === issueId
+        )
+
+        if (!issue || issue.status === nextStatus || updatingIssueId !== null) {
+            return
+        }
+
+        setUpdatingIssueId(issueId)
+        setStatusError('')
+
+        // Immediately move the issue to its new column.
+        setResult((current) => {
+            if (
+                current?.projectId !== projectId ||
+                current?.refreshKey !== refreshKey
+            ) {
+                return current
+            }
+
+            return {
+                ...current,
+                issues: current.issues.map((item) =>
+                    item.id === issueId
+                        ? { ...item, status: nextStatus }
+                        : item
+                ),
+            }
+        })
+
+        try {
+            const updated = await updateIssueStatus(
+                projectId,
+                String(issueId),
+                nextStatus
+            )
+
+            // Replace the optimistic issue with the saved response.
+            setResult((current) => {
+                if (
+                    current?.projectId !== projectId ||
+                    current?.refreshKey !== refreshKey
+                ) {
+                    return current
+                }
+
+                return {
+                    ...current,
+                    issues: current.issues.map((item) =>
+                        item.id === updated.id ? updated : item
+                    ),
+                }
+            })
+        } catch (err) {
+            // Restore the original issue if saving fails.
+            setResult((current) => {
+                if (
+                    current?.projectId !== projectId ||
+                    current?.refreshKey !== refreshKey
+                ) {
+                    return current
+                }
+
+                return {
+                    ...current,
+                    issues: current.issues.map((item) =>
+                        item.id === issueId ? issue : item
+                    ),
+                }
+            })
+
+            setStatusError(
+                err instanceof Error
+                    ? err.message
+                    : 'Failed to update issue status'
+            )
+        } finally {
+            setUpdatingIssueId(null)
+        }
+    }
+
     return (
         <section className="issue-list">
             <div className="issue-list-header">
                 <h3>Issues</h3>
 
-                <Link
-                    to={`/projects/${projectId}/issues/new`}
-                    className="new-issue-button"
-                >
-                    + New Issue
-                </Link>
+                <div className="issue-list-actions">
+                    <div
+                        className="issue-view-toggle"
+                        role="group"
+                        aria-label="Issue view"
+                    >
+                        <button
+                            type="button"
+                            className={`issue-view-button ${
+                                view === 'list'
+                                    ? 'issue-view-button--active'
+                                    : ''
+                            }`}
+                            aria-pressed={view === 'list'}
+                            onClick={() => setView('list')}
+                        >
+                            List
+                        </button>
+
+                        <button
+                            type="button"
+                            className={`issue-view-button ${
+                                view === 'board'
+                                    ? 'issue-view-button--active'
+                                    : ''
+                            }`}
+                            aria-pressed={view === 'board'}
+                            onClick={() => setView('board')}
+                        >
+                            Board
+                        </button>
+                    </div>
+
+                    <Link
+                        to={`/projects/${projectId}/issues/new`}
+                        className="new-issue-button"
+                    >
+                        + New Issue
+                    </Link>
+                </div>
             </div>
+
+            {statusError && (
+                <p role="alert">{statusError}</p>
+            )}
 
             {!currentResult ? (
                 <p>Loading issues...</p>
@@ -91,6 +226,13 @@ export default function IssueList({
                 <p role="alert">{currentResult.error}</p>
             ) : currentResult.issues.length === 0 ? (
                 <p>No issues have been created yet.</p>
+            ) : view === 'board' ? (
+                <IssueBoard
+                    projectId={projectId}
+                    issues={currentResult.issues}
+                    onStatusChange={handleStatusChange}
+                    updatingIssueId={updatingIssueId}
+                />
             ) : (
                 <div className="issue-table-container">
                     <table className="issue-table">
@@ -116,12 +258,16 @@ export default function IssueList({
                                 </td>
 
                                 <td>
-                    <span className={`issue-status issue-status--${issue.status.toLowerCase()}`}>
-                      {statusLabels[issue.status]}
-                    </span>
+                                        <span
+                                            className={`issue-status issue-status--${issue.status.toLowerCase()}`}
+                                        >
+                                            {statusLabels[issue.status]}
+                                        </span>
                                 </td>
 
-                                <td>{priorityLabels[issue.priority]}</td>
+                                <td>
+                                    {priorityLabels[issue.priority]}
+                                </td>
 
                                 <td>
                                     {issue.assigneeName ?? 'Unassigned'}

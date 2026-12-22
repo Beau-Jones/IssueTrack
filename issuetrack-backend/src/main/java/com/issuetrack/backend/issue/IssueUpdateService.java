@@ -28,18 +28,7 @@ public class IssueUpdateService {
             UpdateIssueRequest request,
             String email) {
 
-        projectQueryService.getProjectForUser(projectId, email)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Project not found"
-                ));
-
-        Issue issue = issueRepository
-                .findByIdAndProject_Id(issueId, projectId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Issue not found"
-                ));
+        Issue issue = getAuthorizedIssue(projectId, issueId, email);
 
         String title = request.title().trim();
 
@@ -57,6 +46,55 @@ public class IssueUpdateService {
                 request.priority()
         );
 
+        return toResponse(issue);
+    }
+
+    @Transactional
+    public IssueResponse updateIssueStatus(
+            Long projectId,
+            Long issueId,
+            IssueStatus status,
+            String email) {
+
+        Issue issue = getAuthorizedIssue(projectId, issueId, email);
+
+        if (status == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Issue status is required"
+            );
+        }
+
+        issue.updateDetails(
+                issue.getTitle(),
+                issue.getDescription(),
+                status,
+                issue.getPriority()
+        );
+
+        return toResponse(issue);
+    }
+
+    private Issue getAuthorizedIssue(
+            Long projectId,
+            Long issueId,
+            String email) {
+
+        projectQueryService.getProjectForUser(projectId, email)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Project not found"
+                ));
+
+        return issueRepository
+                .findByIdAndProject_Id(issueId, projectId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Issue not found"
+                ));
+    }
+
+    private IssueResponse toResponse(Issue issue) {
         return new IssueResponse(
                 issue.getId(),
                 issue.getProject().getId(),

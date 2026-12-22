@@ -150,3 +150,39 @@ export async function assignIssue(
     return response.json() as Promise<Issue>
 }
 
+export async function updateIssueStatus(
+    projectId: string,
+    issueId: string,
+    status: Issue['status']
+): Promise<Issue> {
+    const csrf = await getCsrfToken()
+
+    const response = await fetch(
+        `/api/projects/${encodeURIComponent(projectId)}/issues/${encodeURIComponent(issueId)}/status`,
+        {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                [csrf.headerName]: csrf.token,
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({ status }),
+        }
+    )
+
+    if (response.status === 401) {
+        throw new Error('Your session has expired. Please log in again.')
+    }
+
+    if (response.status === 404) {
+        throw new Error('Issue not found or access denied')
+    }
+
+    if (!response.ok) {
+        throw new Error('Failed to update issue status')
+    }
+
+    return response.json() as Promise<Issue>
+}
+
+
