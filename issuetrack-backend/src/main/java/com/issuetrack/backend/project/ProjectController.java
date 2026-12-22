@@ -6,12 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.CurrentSecurityContext;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -22,15 +17,17 @@ public class ProjectController {
 
     private final ProjectCreationService projectCreationService;
     private final ProjectQueryService projectQueryService;
+    private final ProjectDeletionService projectDeletionService;
 
     public ProjectController(
             ProjectCreationService projectCreationService,
-            ProjectQueryService projectQueryService) {
+            ProjectQueryService projectQueryService,
+            ProjectDeletionService projectDeletionService) {
 
         this.projectCreationService = projectCreationService;
         this.projectQueryService = projectQueryService;
+        this.projectDeletionService = projectDeletionService;
     }
-
 
     @PostMapping
     public ResponseEntity<CreateProjectResponse> createProject(
@@ -57,9 +54,8 @@ public class ProjectController {
 
     @GetMapping
     public List<ProjectSummaryResponse> listProjects(
-            @CurrentSecurityContext(
-                    expression = "authentication"
-            ) Authentication authentication) {
+            @CurrentSecurityContext(expression = "authentication")
+            Authentication authentication) {
 
         return projectQueryService
                 .getProjectsForUser(authentication.getName())
@@ -90,5 +86,19 @@ public class ProjectController {
                 project.getName(),
                 project.getDescription()
         );
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteProject(
+            @PathVariable Long id,
+            @CurrentSecurityContext(expression = "authentication")
+            Authentication authentication) {
+
+        projectDeletionService.deleteProject(
+                id,
+                authentication.getName()
+        );
+
+        return ResponseEntity.noContent().build();
     }
 }

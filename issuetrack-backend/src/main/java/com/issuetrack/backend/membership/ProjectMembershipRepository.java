@@ -2,13 +2,13 @@
 package com.issuetrack.backend.membership;
 
 import com.issuetrack.backend.project.Project;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.Optional;
 import java.util.List;
-
-import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Optional;
 
 public interface ProjectMembershipRepository
         extends JpaRepository<ProjectMembership, Long> {
@@ -22,11 +22,11 @@ public interface ProjectMembershipRepository
     List<Project> findProjectsForUser(@Param("email") String email);
 
     @Query("""
-    SELECT pm.project
-    FROM ProjectMembership pm
-    WHERE pm.project.id = :projectId
-    AND pm.user.email = :email
-    """)
+        SELECT pm.project
+        FROM ProjectMembership pm
+        WHERE pm.project.id = :projectId
+        AND pm.user.email = :email
+        """)
     Optional<Project> findProjectForUser(
             @Param("projectId") Long projectId,
             @Param("email") String email
@@ -45,4 +45,11 @@ public interface ProjectMembershipRepository
     List<ProjectMembership> findByProject_IdOrderByIdAsc(
             Long projectId
     );
+
+    @Modifying
+    @Query("""
+        DELETE FROM ProjectMembership pm
+        WHERE pm.project.id = :projectId
+        """)
+    int deleteForProject(@Param("projectId") Long projectId);
 }

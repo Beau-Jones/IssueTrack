@@ -18,17 +18,20 @@ public class IssueController {
     private final IssueQueryService issueQueryService;
     private final IssueUpdateService issueUpdateService;
     private final IssueAssignmentService issueAssignmentService;
+    private final IssueDeletionService issueDeletionService;
 
     public IssueController(
             IssueCreationService issueCreationService,
             IssueQueryService issueQueryService,
             IssueUpdateService issueUpdateService,
-            IssueAssignmentService issueAssignmentService) {
+            IssueAssignmentService issueAssignmentService,
+            IssueDeletionService issueDeletionService) {
 
         this.issueCreationService = issueCreationService;
         this.issueQueryService = issueQueryService;
         this.issueUpdateService = issueUpdateService;
         this.issueAssignmentService = issueAssignmentService;
+        this.issueDeletionService = issueDeletionService;
     }
 
     @PostMapping
@@ -135,5 +138,21 @@ public class IssueController {
                 request.assigneeId(),
                 authentication.getName()
         );
+    }
+
+    @DeleteMapping("/{issueId}")
+    public ResponseEntity<Void> deleteIssue(
+            @PathVariable Long projectId,
+            @PathVariable Long issueId,
+            @CurrentSecurityContext(expression = "authentication")
+            Authentication authentication) {
+
+        issueDeletionService.deleteIssue(
+                projectId,
+                issueId,
+                authentication.getName()
+        );
+
+        return ResponseEntity.noContent().build();
     }
 }

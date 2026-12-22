@@ -1,9 +1,16 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
-import { getIssue, updateIssue, type Issue } from '../api/issues'
+import { Link, useNavigate, useParams } from 'react-router'
+import {
+    deleteIssue,
+    getIssue,
+    updateIssue,
+    type Issue,
+} from '../api/issues'
+import { getProjectMembers } from '../api/projectMembers'
 import IssueDiscussion from './IssueDiscussion'
 import IssueAssignment from './IssueAssignment'
+import DeleteConfirmationDialog from './DeleteConfirmationDialog'
 import './IssueDetails.css'
 
 interface IssueLoadResult {
@@ -108,7 +115,9 @@ function IssueEditForm({
                 <textarea
                     id="issue-description"
                     value={description}
-                    onChange={(event) => setDescription(event.target.value)}
+                    onChange={(event) =>
+                        setDescription(event.target.value)
+                    }
                     maxLength={2000}
                     rows={5}
                     disabled={saving}
@@ -121,7 +130,9 @@ function IssueEditForm({
                     id="issue-status"
                     value={status}
                     onChange={(event) =>
-                        setStatus(event.target.value as Issue['status'])
+                        setStatus(
+                            event.target.value as Issue['status']
+                        )
                     }
                     disabled={saving}
                 >
@@ -137,7 +148,9 @@ function IssueEditForm({
                     id="issue-priority"
                     value={priority}
                     onChange={(event) =>
-                        setPriority(event.target.value as Issue['priority'])
+                        setPriority(
+                            event.target.value as Issue['priority']
+                        )
                     }
                     disabled={saving}
                 >
@@ -212,15 +225,155 @@ function IssueContent({
                     </div>
 
                     <p className="issue-description">
-                        {issue.description || 'No description provided.'}
+                        {issue.description ||
+                            'No description provided.'}
                     </p>
 
                     {showSuccess && (
-                        <p role="status">Changes saved successfully.</p>
+                        <p role="status">
+                            Changes saved successfully.
+                        </p>
                     )}
                 </>
             )}
         </section>
+    )
+}
+
+interface IssueDeleteControlProps {
+    projectId: string
+    issueId: string
+    issueTitle: string
+}
+
+function IssueDeleteControl({
+                                projectId,
+                                issueId,
+                                issueTitle,
+                            }: IssueDeleteControlProps) {
+    const navigate = useNavigate()
+
+    const [isOwner, setIsOwner] = useState(false)
+    const [showDialog, setShowDialog] = useState(false)
+    const [deleting, setDeleting] = useState(false)
+    const [error, setError] = useState('')
+
+    useEffect(() => {
+        let cancelled = false
+
+        async function checkOwnership() {
+            try {
+                const [members, userResponse] = await Promise.all([
+                    getProjectMembers(projectId),
+                    fetch('/api/auth/me', {
+                        credentials: 'same-origin',
+                    }),
+                ])
+
+                if (!userResponse.ok) {
+                    throw new Error(
+                        'Failed to verify current user'
+                    )
+                }
+
+                const currentUser = (
+                    await userResponse.json()
+                ) as { email: string }
+
+                const owner = members.some(
+                    (member) =>
+                        member.role === 'OWNER' &&
+                        member.email.toLowerCase() ===
+                        currentUser.email.toLowerCase()
+                )
+
+                if (!cancelled) {
+                    setIsOwner(owner)
+                }
+            } catch {
+                if (!cancelled) {
+                    setIsOwner(false)
+                }
+            }
+        }
+
+        void checkOwnership()
+
+        return () => {
+            cancelled = true
+        }
+    }, [projectId])
+
+    function openDialog() {
+        setError('')
+        setShowDialog(true)
+    }
+
+    function closeDialog() {
+        if (deleting) {
+            return
+        }
+
+        setShowDialog(false)
+        setError('')
+    }
+
+    async function handleDelete() {
+        if (!isOwner || deleting) {
+            return
+        }
+
+        setDeleting(true)
+        setError('')
+
+        try {
+            await deleteIssue(projectId, issueId)
+
+            navigate(`/projects/${projectId}`, {
+                replace: true,
+            })
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : 'Failed to delete issue'
+            )
+        } finally {
+            setDeleting(false)
+        }
+    }
+
+    if (!isOwner) {
+        return null
+    }
+
+    return (
+        <div className="issue-delete-section">
+            <button
+                type="button"
+                className="issue-delete-button"
+                onClick={openDialog}
+                disabled={deleting}
+            >
+                Delete issue
+            </button>
+
+            {showDialog && (
+                <DeleteConfirmationDialog
+                    title="Delete issue"
+                    description={
+                        `Permanently delete "${issueTitle}" and all ` +
+                        'its discussion messages? This action cannot ' +
+                        'be undone.'
+                    }
+                    confirmLabel="Delete issue"
+                    busy={deleting}
+                    error={error}
+                    onClose={closeDialog}
+                    onConfirm={handleDelete}
+                />
+            )}
+        </div>
     )
 }
 
@@ -247,7 +400,9 @@ function IssueWorkspace({
                     Back to project
                 </Link>
 
-                <p className="issue-reference">Issue #{issue.id}</p>
+                <p className="issue-reference">
+                    Issue #{issue.id}
+                </p>
 
                 <h1>{issue.title}</h1>
             </header>
@@ -272,17 +427,23 @@ function IssueWorkspace({
                     <h2>Properties</h2>
 
                     <div className="issue-property">
-                        <span className="issue-property-label">Status</span>
+                        <span className="issue-property-label">
+                            Status
+                        </span>
                         <span
                             className={`issue-status issue-status--${issue.status.toLowerCase()}`}
                         >
-              {statusLabels[issue.status]}
-            </span>
+                            {statusLabels[issue.status]}
+                        </span>
                     </div>
 
                     <div className="issue-property">
-                        <span className="issue-property-label">Priority</span>
-                        <span>{priorityLabels[issue.priority]}</span>
+                        <span className="issue-property-label">
+                            Priority
+                        </span>
+                        <span>
+                            {priorityLabels[issue.priority]}
+                        </span>
                     </div>
 
                     <IssueAssignment
@@ -292,16 +453,28 @@ function IssueWorkspace({
                     />
 
                     <div className="issue-property">
-                        <span className="issue-property-label">Created by</span>
+                        <span className="issue-property-label">
+                            Created by
+                        </span>
                         <span>{issue.createdBy}</span>
                     </div>
 
                     <div className="issue-property">
-                        <span className="issue-property-label">Created</span>
+                        <span className="issue-property-label">
+                            Created
+                        </span>
                         <span>
-              {new Date(issue.createdAt).toLocaleString()}
-            </span>
+                            {new Date(
+                                issue.createdAt
+                            ).toLocaleString()}
+                        </span>
                     </div>
+
+                    <IssueDeleteControl
+                        projectId={projectId}
+                        issueId={issueId}
+                        issueTitle={issue.title}
+                    />
                 </aside>
             </div>
         </section>
@@ -311,9 +484,8 @@ function IssueWorkspace({
 export default function IssueDetails() {
     const { projectId, issueId } = useParams()
 
-    const [result, setResult] = useState<IssueLoadResult | null>(
-        null
-    )
+    const [result, setResult] =
+        useState<IssueLoadResult | null>(null)
 
     useEffect(() => {
         if (!projectId || !issueId) return
@@ -363,7 +535,9 @@ export default function IssueDetails() {
             ) : !currentResult ? (
                 <p>Loading issue...</p>
             ) : currentResult.error ? (
-                <p role="alert">{currentResult.error}</p>
+                <p role="alert">
+                    {currentResult.error}
+                </p>
             ) : currentResult.issue ? (
                 <IssueWorkspace
                     key={`${projectId}:${issueId}`}
@@ -374,7 +548,10 @@ export default function IssueDetails() {
                         setResult((current) =>
                             current?.projectId === projectId &&
                             current?.issueId === issueId
-                                ? { ...current, issue: updated }
+                                ? {
+                                    ...current,
+                                    issue: updated,
+                                }
                                 : current
                         )
                     }}

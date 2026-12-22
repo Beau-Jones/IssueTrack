@@ -1,0 +1,134 @@
+
+/* Shared destructive-action confirmation dialog */
+
+.delete-confirmation-dialog {
+    box-sizing: border-box;
+    width: calc(100% - 32px);
+    max-width: 460px;
+    padding: 0;
+    background: #ffffff;
+    color: #24292f;
+    border: 1px solid #e2e5e9;
+    border-radius: 10px;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
+}
+
+.delete-confirmation-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.5);
+}
+
+.delete-confirmation-content {
+    padding: 26px;
+}
+
+.delete-confirmation-content h2 {
+    margin: 0 0 14px;
+    font-size: 20px;
+    font-weight: 600;
+    color: #24292f;
+}
+
+.delete-confirmation-description {
+    margin: 0;
+    color: #57606a;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* Optional typed confirmation for project deletion */
+
+.delete-confirmation-field {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin-top: 22px;
+}
+
+.delete-confirmation-field label {
+    color: #374151;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.delete-confirmation-field input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 40px;
+    padding: 9px 12px;
+    background: #ffffff;
+    color: #24292f;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.delete-confirmation-field input:focus-visible {
+    outline: 2px solid #315f91;
+    outline-offset: 1px;
+}
+
+/* Error messages */
+
+.delete-confirmation-error {
+    margin: 16px 0 0;
+    color: #a12d2d;
+    font-size: 13px;
+}
+
+/* Dialog actions */
+
+.delete-confirmation-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 28px;
+}
+
+.delete-confirmation-cancel,
+.delete-confirmation-submit {
+    padding: 10px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.delete-confirmation-cancel {
+    background: #ffffff;
+    color: #374151;
+    border: 1px solid #d1d5db;
+}
+
+.delete-confirmation-cancel:hover:not(:disabled) {
+    background: #f8f9fb;
+}
+
+.delete-confirmation-submit {
+    background: #b4232c;
+    color: #ffffff;
+    border: 1px solid #b4232c;
+}
+
+.delete-confirmation-submit:hover:not(:disabled) {
+    background: #912029;
+}
+
+.delete-confirmation-cancel:disabled,
+.delete-confirmation-submit:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.delete-confirmation-cancel:focus-visible,
+.delete-confirmation-submit:focus-visible {
+    outline: 2px solid #315f91;
+    outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+    .delete-confirmation-content {
+        padding: 20px;
+    }
+}
