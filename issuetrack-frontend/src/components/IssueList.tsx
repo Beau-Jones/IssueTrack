@@ -22,6 +22,8 @@ interface IssueLoadResult {
 }
 
 type IssueView = 'list' | 'board'
+type StatusFilter = 'ALL' | Issue['status']
+type PriorityFilter = 'ALL' | Issue['priority']
 
 const statusLabels: Record<Issue['status'], string> = {
     TODO: 'To do',
@@ -41,8 +43,17 @@ export default function IssueList({
                                   }: IssueListProps) {
     const [result, setResult] = useState<IssueLoadResult | null>(null)
     const [view, setView] = useState<IssueView>('list')
-    const [updatingIssueId, setUpdatingIssueId] = useState<number | null>(null)
+    const [updatingIssueId, setUpdatingIssueId] =
+        useState<number | null>(null)
     const [statusError, setStatusError] = useState('')
+
+    // Shared filters for List and Board views.
+    const [searchText, setSearchText] = useState('')
+    const [statusFilter, setStatusFilter] =
+        useState<StatusFilter>('ALL')
+    const [priorityFilter, setPriorityFilter] =
+        useState<PriorityFilter>('ALL')
+    const [assigneeFilter, setAssigneeFilter] = useState('ALL')
 
     useEffect(() => {
         let cancelled = false
@@ -83,6 +94,61 @@ export default function IssueList({
             ? result
             : null
 
+    const allIssues = currentResult?.issues ?? []
+
+    const normalizedSearch = searchText.trim().toLowerCase()
+
+    const filtersActive =
+        normalizedSearch !== '' ||
+        statusFilter !== 'ALL' ||
+        priorityFilter !== 'ALL' ||
+        assigneeFilter !== 'ALL'
+
+    const filteredIssues = allIssues.filter((issue) => {
+        const matchesSearch =
+            issue.title.toLowerCase().includes(normalizedSearch)
+
+        const matchesStatus =
+            statusFilter === 'ALL' ||
+            issue.status === statusFilter
+
+        const matchesPriority =
+            priorityFilter === 'ALL' ||
+            issue.priority === priorityFilter
+
+        const matchesAssignee =
+            assigneeFilter === 'ALL' ||
+            (assigneeFilter === 'UNASSIGNED'
+                ? issue.assigneeId === null
+                : String(issue.assigneeId) === assigneeFilter)
+
+        return (
+            matchesSearch &&
+            matchesStatus &&
+            matchesPriority &&
+            matchesAssignee
+        )
+    })
+
+    // Derive assignee options from the project's loaded issues.
+    // Use user IDs rather than names to distinguish users reliably.
+    const assigneeOptions = Array.from(
+        new Map(
+            allIssues
+                .filter((issue) => issue.assigneeId !== null)
+                .map((issue) => [
+                    String(issue.assigneeId),
+                    issue.assigneeName ?? `User #${issue.assigneeId}`,
+                ] as const)
+        ).entries()
+    ).sort((a, b) => a[1].localeCompare(b[1]))
+
+    function clearFilters() {
+        setSearchText('')
+        setStatusFilter('ALL')
+        setPriorityFilter('ALL')
+        setAssigneeFilter('ALL')
+    }
 
     async function handleStatusChange(
         issueId: number,
@@ -92,14 +158,18 @@ export default function IssueList({
             (item) => item.id === issueId
         )
 
-        if (!issue || issue.status === nextStatus || updatingIssueId !== null) {
+        if (
+            !issue ||
+            issue.status === nextStatus ||
+            updatingIssueId !== null
+        ) {
             return
         }
 
         setUpdatingIssueId(issueId)
         setStatusError('')
 
-        // Immediately move the issue to its new column.
+        // Move the issue immediately while the API request runs.
         setResult((current) => {
             if (
                 current?.projectId !== projectId ||
@@ -125,7 +195,7 @@ export default function IssueList({
                 nextStatus
             )
 
-            // Replace the optimistic issue with the saved response.
+            // Use the backend response as the final saved state.
             setResult((current) => {
                 if (
                     current?.projectId !== projectId ||
@@ -142,7 +212,7 @@ export default function IssueList({
                 }
             })
         } catch (err) {
-            // Restore the original issue if saving fails.
+            // Restore the issue if the update fails.
             setResult((current) => {
                 if (
                     current?.projectId !== projectId ||
@@ -220,16 +290,122 @@ export default function IssueList({
                 <p role="alert">{statusError}</p>
             )}
 
+            {currentResult &&
+                !currentResult.error &&
+                allIssues.length > 0 && (
+                    <div className="issue-filters">
+                        <div className="issue-filter-field issue-filter-search">
+                            <label htmlFor="issue-search">
+                                Search issues
+                            </label>
+                            <input
+                                id="issue-search"
+                                type="search"
+                                value={searchText}
+                                onChange={(event) =>
+                                    setSearchText(event.target.value)
+                                }
+                                placeholder="Search by title..."
+                            />
+                        </div>
+
+                        <div className="issue-filter-field">
+                            <label htmlFor="issue-status-filter">
+                                Status
+                            </label>
+                            <select
+                                id="issue-status-filter"
+                                value={statusFilter}
+                                onChange={(event) =>
+                                    setStatusFilter(
+                                        event.target.value as StatusFilter
+                                    )
+                                }
+                            >
+                                <option value="ALL">All statuses</option>
+                                <option value="TODO">To do</option>
+                                <option value="IN_PROGRESS">
+                                    In progress
+                                </option>
+                                <option value="DONE">Done</option>
+                            </select>
+                        </div>
+
+                        <div className="issue-filter-field">
+                            <label htmlFor="issue-priority-filter">
+                                Priority
+                            </label>
+                            <select
+                                id="issue-priority-filter"
+                                value={priorityFilter}
+                                onChange={(event) =>
+                                    setPriorityFilter(
+                                        event.target.value as PriorityFilter
+                                    )
+                                }
+                            >
+                                <option value="ALL">All priorities</option>
+                                <option value="HIGH">High</option>
+                                <option value="MEDIUM">Medium</option>
+                                <option value="LOW">Low</option>
+                            </select>
+                        </div>
+
+                        <div className="issue-filter-field">
+                            <label htmlFor="issue-assignee-filter">
+                                Assignee
+                            </label>
+                            <select
+                                id="issue-assignee-filter"
+                                value={assigneeFilter}
+                                onChange={(event) =>
+                                    setAssigneeFilter(event.target.value)
+                                }
+                            >
+                                <option value="ALL">All assignees</option>
+                                <option value="UNASSIGNED">
+                                    Unassigned
+                                </option>
+
+                                {assigneeOptions.map(([id, name]) => (
+                                    <option key={id} value={id}>
+                                        {name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="issue-filter-summary">
+                            <span aria-live="polite">
+                                Showing {filteredIssues.length} of{' '}
+                                {allIssues.length} issues
+                            </span>
+
+                            {filtersActive && (
+                                <button
+                                    type="button"
+                                    className="issue-clear-filters"
+                                    onClick={clearFilters}
+                                >
+                                    Clear filters
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                )}
+
             {!currentResult ? (
                 <p>Loading issues...</p>
             ) : currentResult.error ? (
                 <p role="alert">{currentResult.error}</p>
-            ) : currentResult.issues.length === 0 ? (
+            ) : allIssues.length === 0 ? (
                 <p>No issues have been created yet.</p>
+            ) : filteredIssues.length === 0 ? (
+                <p>No issues match your filters.</p>
             ) : view === 'board' ? (
                 <IssueBoard
                     projectId={projectId}
-                    issues={currentResult.issues}
+                    issues={filteredIssues}
                     onStatusChange={handleStatusChange}
                     updatingIssueId={updatingIssueId}
                 />
@@ -246,7 +422,7 @@ export default function IssueList({
                         </thead>
 
                         <tbody>
-                        {currentResult.issues.map((issue) => (
+                        {filteredIssues.map((issue) => (
                             <tr key={issue.id}>
                                 <td>
                                     <Link

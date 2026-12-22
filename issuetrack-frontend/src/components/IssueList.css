@@ -157,6 +157,117 @@
     outline-offset: 2px;
 }
 
+/* Issue filtering */
+
+.issue-filters {
+    display: grid;
+    grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(130px, 1fr));
+    gap: 16px;
+    align-items: end;
+    margin-bottom: 20px;
+    padding: 18px;
+    background: #ffffff;
+    border: 1px solid #e2e5e9;
+    border-radius: 8px;
+}
+
+.issue-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.issue-filter-field label {
+    color: #57606a;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.issue-filter-field input,
+.issue-filter-field select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+    padding: 8px 10px;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    color: #374151;
+    font-size: 13px;
+}
+
+.issue-filter-field input::placeholder {
+    color: #9ca3af;
+}
+
+.issue-filter-field input:focus,
+.issue-filter-field select:focus {
+    outline: 2px solid #315f91;
+    outline-offset: 1px;
+    border-color: #315f91;
+}
+
+/* Results summary and clear filters */
+
+.issue-filter-summary {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #edf0f2;
+    color: #6b7280;
+    font-size: 12px;
+}
+
+.issue-clear-filters {
+    padding: 0;
+    background: transparent;
+    border: none;
+    color: #315f91;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.issue-clear-filters:hover {
+    background: transparent;
+    color: #24476d;
+    text-decoration: underline;
+}
+
+.issue-clear-filters:focus-visible {
+    outline: 2px solid #315f91;
+    outline-offset: 3px;
+}
+
+/* Responsive filters */
+
+@media (max-width: 1100px) {
+    .issue-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .issue-filter-search {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 650px) {
+    .issue-filters {
+        grid-template-columns: 1fr;
+        padding: 14px;
+    }
+
+    .issue-filter-search {
+        grid-column: auto;
+    }
+}
+
 @media (max-width: 700px) {
     .issue-table {
         min-width: 560px;
