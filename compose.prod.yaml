@@ -1,0 +1,44 @@
+
+name: issuetrack-prod
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: issuetrack
+      POSTGRES_USER: issuetrack
+      POSTGRES_PASSWORD: ${ISSUETRACK_DB_PASSWORD:?Database password is required}
+    volumes:
+      - type: bind
+        source: /mnt/ssd/issuetrack/postgres
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U issuetrack -d issuetrack"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  backend:
+    build:
+      context: ./issuetrack-backend
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/issuetrack
+      SPRING_DATASOURCE_USERNAME: issuetrack
+      ISSUETRACK_DB_PASSWORD: ${ISSUETRACK_DB_PASSWORD:?Database password is required}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./issuetrack-frontend
+    restart: unless-stopped
+    ports:
+      - "8088:80"
+    depends_on:
+      - backend
