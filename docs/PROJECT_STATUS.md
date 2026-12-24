@@ -1,11 +1,14 @@
 # IssueTrack — Project Status and Handoff
 
-- **Last updated:** December 21, 2026
-- **Branch:** `main`
-- **Latest confirmed commit:** `1a5fdc7` — `Implement issue filtering and search` (Milestone 9). Previous: `84d1fa4` (Milestone 8); `fed8410` (Milestone 7 auth follow-up); `c2af669` (Milestone 7); `778e114` (Milestone 6); `0161ecc` (Milestone 5); `d70c8af` (Milestone 4); `d001601` (Milestone 3); `d916179` (Milestone 2.5); `fd2288f` (Milestone 2).
-- **Current milestone:** **Milestone 10 — Issue and Project Deletion**: backend and frontend implemented; backend passed 102 tests. Browser testing confirmed issue deletion and custom confirmation modal, and the user reports project deletion looks good. **Final frontend build/lint, project-sidebar refresh check, documentation replacement, and milestone commit are pending verification.**
-- **Latest backend verification:** `.\mvnw.cmd test` — **102 tests passed**, 0 failures/errors, `BUILD SUCCESS` (December 21, 2026, 19:51 PST). This includes 8 `IssueDeletionIntegrationTest` and 8 `ProjectDeletionIntegrationTest` cases beyond the previous 86-test baseline. A separate `clean verify` result has not been supplied.
-- **Latest frontend verification:** Milestone 9 `npm run build`, `npm run lint` and all 10/10 manual checks passed before commit. During Milestone 10, the user verified issue deletion redirects correctly and the custom issue confirmation dialog works, then reported the project-deletion UI looks good. **Milestone 10 final build/lint and full regression checklist are not yet explicitly confirmed.** No frontend automated tests have been added yet.
+- **Last updated:** December 23, 2026 (PST)
+- **Branch:** `main` in the historical record; confirm the checked-out branch and current commit before committing new work.
+- **Current milestone:** **Milestone 12 — Deployment and Official 1.0 MVP Release (in progress).** IssueTrack is running on the Raspberry Pi and accessible on the local network. Database backup and isolated restoration testing are complete. Explicit session security settings and authentication rate limiting have been implemented and tested in the Windows development repository, but are not yet confirmed committed or deployed to the Pi. Public HTTPS exposure is deliberately pending.
+- **Git history:** The last explicitly documented milestone commit hash in the supplied history is `1a5fdc7` — `Implement issue filtering and search` (Milestone 9). Earlier hashes are preserved below. The project has progressed to deployment; the actual later Milestone 10/11 commits and current HEAD should be reconciled with `git log` rather than guessed or treated as proof those milestones are unfinished.
+- **Latest backend verification:** `.\mvnw.cmd clean verify` — **BUILD SUCCESS**, December 23, 2026, 19:56 PST. The new authentication rate-limiting tests independently passed **6/6** (4 unit, 2 integration; 0 failures/errors) at 19:55 PST. The full-suite test count was not included in the latest supplied output; the earlier confirmed historical baseline was 102 passing on December 21.
+- **Frontend/deployment verification:** Historical Milestone 9 build, lint and 10/10 browser checks passed; Milestone 10 deletion UI was manually checked. The deployed Pi frontend and API are now reachable through the browser. The exact later frontend test/CI results and release commit are not present in the supplied record; inspect current Git history/workflows before making claims about them.
+- **Immediate next action:** Replace this handoff file with the updated version, review the working tree, and commit the completed backend hardening changes without unintentionally staging the pre-existing production Compose modification. Then review database privileges and the production network boundary. Do not enable public access until the release checklist below is satisfied.
+
+> **Current versus historical status:** Prior milestones below retain their original implementation history and verification evidence. Milestone 12 is the active stage; do not resume work at Milestone 10 merely because an old milestone note lacks a commit hash.
 
 > This is a maintained handoff note, not a substitute for the code. When implementation and this file disagree, inspect the repository and update this file.
 
@@ -20,26 +23,34 @@ IssueTrack is a **lightweight collaborative issue tracker**, inspired primarily 
 - **Backend:** Java (Maven target 21), Spring Boot **4.1.2**, Spring MVC, Spring Security, Spring Data JPA, Hibernate, Maven wrapper.
 - **Database:** PostgreSQL **17** running in Docker Compose, Flyway versioned migrations.
 - **Frontend:** React + TypeScript + Vite **8.4.4**, ESLint, npm; **React Router** (`react-router`, Declarative Mode with `BrowserRouter`); **dnd-kit** (`@dnd-kit/react`, `@dnd-kit/dom`, plus collision utilities) for Kanban dragging. Vite project scaffolded with `react-ts`; Vite DevTools was declined.
-- **Local tooling:** Windows PowerShell, Node.js **26.15.1**, npm **11.21.3**, IntelliJ IDEA.
+- **Local tooling:** Windows PowerShell, VS Code, Node.js **26.15.1**, npm **11.21.3**, IntelliJ IDEA. Prefer VS Code for source edits; use the console for builds, tests, Git, and Raspberry Pi administration.
 - **Repository root:** `D:\projects\IssueTrack`.
 - **Backend directory:** `issuetrack-backend`; dev API `http://localhost:8080`.
 - **Frontend directory:** `issuetrack-frontend`; Vite dev app `http://localhost:5173`.
 - **Databases:** normal development DB `issuetrack`; separate automated test DB `issuetrack_test` on the same Postgres container.
-- **Secrets:** repo-root `.env` is git-ignored and defines `ISSUETRACK_DB_PASSWORD`. Do **not** commit or paste real secrets into source files.
+- **Secrets:** repo-root `.env` is recorded as Git-ignored and defines `ISSUETRACK_DB_PASSWORD`. Do **not** commit or paste real secrets into source files. Recheck ignore rules and tracked files before release. The Pi has its own environment file; use local development credentials in the Windows test environment.
+- **Production host:** Raspberry Pi `homelab` (ARM64), Docker Compose project `issuetrack-prod`; PostgreSQL data bind-mounted under `/mnt/ssd/issuetrack/postgres`; Spring Boot backend and Caddy-served frontend. Local frontend port `8088`. See Milestone 12 below.
 
 ### PowerShell: load the backend's database password
 
-From `D:\projects\IssueTrack\issuetrack-backend`:
+From `D:\projects\IssueTrack\issuetrack-backend`, load the local Compose environment without printing credentials:
 
 ```powershell
-$entry = Get-Content ..\.env |
-    Where-Object { $_ -match '^ISSUETRACK_DB_PASSWORD=' } |
+Remove-Item Env:ISSUETRACK_DB_PASSWORD -ErrorAction SilentlyContinue
+
+$entry = docker compose -f ..\compose.yaml --env-file ..\.env config --environment |
+    Where-Object { $_ -like 'ISSUETRACK_DB_PASSWORD=*' } |
     Select-Object -First 1
-if (-not $entry) { throw 'ISSUETRACK_DB_PASSWORD not found in .env' }
-$env:ISSUETRACK_DB_PASSWORD = $entry.Substring('ISSUETRACK_DB_PASSWORD='.Length)
+
+if ($entry -and $entry.Length -gt 'ISSUETRACK_DB_PASSWORD='.Length) {
+    $env:ISSUETRACK_DB_PASSWORD = ($entry -split '=', 2)[1]
+    Write-Host "Database password loaded."
+} else {
+    Write-Error "Database password not found."
+}
 ```
 
-Environment variables are per-process; new PowerShell terminals may require reloading the password.
+Maven does not automatically load Compose's `.env` file. Environment variables are per-process; use the same console to run Maven, or reload the variable in a new console. Do not run the Compose environment-printing command unfiltered or paste its raw output. This procedure resolved a PostgreSQL `28P01` authentication failure while running the new integration tests on December 23. It did not require changing database credentials.
 
 ### Starting and verifying the application
 
@@ -74,7 +85,7 @@ npm run build
 npm run lint
 ```
 
-`issuetrack-backend/src/test/resources/application.properties` targets `jdbc:postgresql://localhost:5432/issuetrack_test`. Confirm this destination in Flyway/Hibernate startup output after changes to test configuration. Integration tests use unique user emails to avoid collisions; confirm test-data cleanup/rollback behavior from the test source before assuming records are removed between runs. **Frontend automated tests have not been added yet**; the current frontend workflow was tested manually in the browser, plus build/lint checks.
+`issuetrack-backend/src/test/resources/application.properties` targets `jdbc:postgresql://localhost:5432/issuetrack_test`. Confirm this destination in Flyway/Hibernate startup output after changes to test configuration. Integration tests use unique user emails to avoid collisions; confirm test-data cleanup/rollback behavior from the test source before assuming records are removed between runs. **Historical verification:** at the December 21 snapshot, frontend workflows had been tested manually in the browser, plus build/lint; later frontend automated test and CI results have not been independently confirmed in this handoff. The full backend `clean verify` passed on December 23 after authentication hardening.
 
 ## Database and existing domain model
 
@@ -95,8 +106,8 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 
 ### User registration — committed in `0e3a503`
 
-- `POST /api/auth/register` is public and deliberately CSRF-exempt.
-- Validates email, display name, password; normalizes email; rejects duplicate email with HTTP 409.
+- `POST /api/auth/register` is public and deliberately CSRF-exempt. During Milestone 12 review, the exemption was retained: registration accepts a JSON request, creates an unprivileged account, does not log the user in, and does not modify existing authenticated users' resources. Automated account creation is addressed by the new registration rate limiter; CSRF protection is not a bot defense.
+- Validates email (required, email format, max 320 characters), display name (required, max 100 characters), and password (required, min 12 characters); normalizes email; rejects duplicate email with HTTP 409. The 12-character minimum is unchanged in this release work; a potential increase to 15 was discussed but not implemented.
 - Stores password using Spring Security `PasswordEncoder` (delegating encoder, bcrypt default), never plaintext.
 - Checks bcrypt's 72-byte input restriction and returns a field-specific validation error.
 - Returns HTTP 201 with user ID, email, display name (not password hash).
@@ -111,7 +122,7 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - `GET /api/auth/me` requires authentication and returns the current user's email.
 - `POST /api/auth/logout` requires a valid CSRF token, clears authentication, invalidates the session, and returns JSON HTTP 200.
 - HTTP Basic was removed in favor of session-based authentication. Other endpoints require authentication by default.
-- Intended frontend uses an HTTP-only session cookie; production HTTPS/cookie/cross-origin deployment settings remain future concerns.
+- Milestone 12 explicitly configures HttpOnly, SameSite=Lax, 30-minute inactivity timeout and cookie-only session tracking in `application.properties`. `application-prod.properties` requires Secure session cookies when the `prod` profile is active. The production profile and HTTPS cutover are still pending; do not activate Secure cookies on the existing plain-HTTP Pi deployment prematurely.
 
 ### Authenticated project creation — committed in `357aafb`
 
@@ -171,7 +182,7 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - The status update changes **only** `IssueStatus` while preserving title, description, priority, creator, and assignee. It runs within `@Transactional` and uses JPA dirty checking. No migration was needed. The existing all-fields issue update endpoint continues to work.
 - Added **nine** `IssueStatusUpdateIntegrationTest` tests: owner update and preservation of other fields/assignee, member update, nonmember denial, wrong-project isolation, omitted/null/invalid status (400), missing CSRF (403), and unauthenticated request (401). The suite increased from **77 to 86 passing tests**.
 
-### Issue and project deletion — Milestone 10 implemented, pending commit
+### Issue and project deletion — Milestone 10 implemented (later commit not verified here)
 
 - `DELETE /api/projects/{projectId}/issues/{issueId}` calls `IssueDeletionService.deleteIssue`. In a transaction, it verifies the requesting user's `ProjectMembership` role is `OWNER`, confirms the issue belongs to the given project, bulk-deletes issue discussion messages, and removes the issue. Success returns HTTP 204. Members get 403, nonmembers get 404, and cross-project issue IDs cannot be used for deletion.
 - `DELETE /api/projects/{id}` calls `ProjectDeletionService.deleteProject`. In a transaction, it verifies `OWNER` and then deletes issue messages for that project, all its issues, all project memberships, and finally the project. This preserves user accounts and unrelated projects. Success returns HTTP 204; MEMBER gets 403, nonmember gets 404.
@@ -181,7 +192,19 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - `ProjectDeletionIntegrationTest` adds **8** integration tests covering related records and user preservation, empty projects, owner/member/nonmember, owner of unrelated project, missing project, authentication and CSRF.
 - The full suite passed **102/102 tests**, 0 failures/errors, on December 21, 2026, 19:51 PST.
 
-### Backend automated tests — last verified 102 passing
+### Authentication rate limiting — Milestone 12 (implemented and tested locally)
+
+- Added Bucket4j (`com.bucket4j:bucket4j_jdk17-core:8.23.0`) and Caffeine (Spring Boot-managed version) to `issuetrack-backend/pom.xml`. No database migration, Redis, or additional container is required.
+- `AuthenticationRateLimiter` uses in-memory token buckets for login per normalized email, global login, and global registration. All attempts reaching the limiter count, not just unsuccessful attempts. A denied account-level request refunds the consumed global login token.
+- `AuthenticationRateLimitFilter` is explicitly registered by `SecurityConfig` before `UsernamePasswordAuthenticationFilter`; it applies to POST `/api/auth/login` and POST `/api/auth/register`. Existing login/logout CSRF and resource authorization remain unchanged. Registration retains its existing CSRF exemption.
+- Allowed requests continue through normal authentication or registration. Excess requests receive HTTP 429 with a JSON error message and `Retry-After` header; blocked registration is rejected before database persistence.
+- Initial configuration in `application.properties`: account login capacity 5, greedy refill 5 per 5 minutes; global login capacity 30, refill 30 per minute; global registration capacity 5, refill 5 per 5 minutes. Configuration keys are under `issuetrack.security.rate-limit.*`, and the filter is enabled by default.
+- Caffeine bounds account buckets to 10,000 entries and expires inactive buckets after twice the configured account window (10 minutes at defaults). State is temporary, resets on restart, and suits the single-instance deployment. Shared global quotas may temporarily affect legitimate users when exhausted; there is no permanent account lockout. This is targeted authentication throttling, not a full DDoS defense; per-client/IP limits require verification of the trusted Funnel/Caddy forwarding chain before reliance.
+- `src/test/resources/application.properties` disables shared authentication quotas for unrelated integration tests. `AuthenticationRateLimitIntegrationTest` explicitly enables throttling and uses smaller quotas with independent login and registration budgets.
+- `AuthenticationRateLimiterTest` (4 tests) covers normalized email/account limit, global login limit, refund behavior, and independent registration quota. `AuthenticationRateLimitIntegrationTest` (2 tests) verifies 401 within allowance, account/global 429 including retry headers, another account's successful login, CSRF rejection, unaffected token retrieval, registration success and throttling, and no persistence on rejected registration.
+- Both new test classes passed together (6/6, 0 failures/errors) December 23, 19:55 PST; full `clean verify` returned BUILD SUCCESS at 19:56 PST. Local security changes are not yet confirmed committed or redeployed to the Pi.
+
+### Backend automated tests — historical baseline and latest verification
 
 - `IssuetrackBackendApplicationTests`: 1 startup/context test.
 - `ProjectMembershipRepositoryTest`: 1 relational persistence test.
@@ -199,9 +222,12 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - `IssueDeletionIntegrationTest`: **8 tests** — owner-only issue deletion, dependent message cleanup, other records preserved, access isolation, CSRF/authentication.
 - `ProjectDeletionIntegrationTest`: **8 tests** — owner-only project deletion, dependent issues/messages/memberships cleanup, user preservation, isolation, CSRF/authentication.
 
-**102 tests passed, 0 failures/errors, `BUILD SUCCESS`** on December 21, 2026 at 19:51 PST (`.\mvnw.cmd test`). The outcome of a subsequent `.\mvnw.cmd clean verify` has not been supplied. Test integration emails are unique, and tests use the separate `issuetrack_test` database.
+- `AuthenticationRateLimiterTest`: 4 unit tests for rate-limit logic.
+- `AuthenticationRateLimitIntegrationTest`: 2 integration tests exercising the live Spring Security request path, login/account/global allowances, CSRF, HTTP 429, retry headers, and rejected registration without persistence.
 
-## Implemented frontend — through Milestone 10 (Milestone 10 pending commit)
+**Historical baseline:** 102 tests passed, 0 failures/errors, BUILD SUCCESS on December 21, 2026 at 19:51 PST (`.\mvnw.cmd test`). **Latest:** all 6 new rate-limiting tests passed December 23 at 19:55 PST; the subsequent full `.\mvnw.cmd clean verify` returned BUILD SUCCESS at 19:56 PST. The exact full-suite count was not included in the supplied output, so no new aggregate count is asserted. Test integration emails are unique, and tests use the separate `issuetrack_test` database.
+
+## Implemented frontend — historical feature record through Milestone 10
 
 - **Application foundation:** React + TypeScript + Vite, React Router `BrowserRouter`, and ESLint. `vite.config.ts` proxies `/api` to Spring Boot at `localhost:8080` for same-origin session/CSRF behavior. If Vite reports `ECONNREFUSED` / HTTP 502, check whether Spring Boot is running; a blank proxy error body can also trigger a JSON parse error in the current auth client.
 - **Authentication:** `src/api/auth.ts`, `RegisterForm.tsx`, and `LoginForm.tsx` support registration, CSRF-aware session login, current-user lookup, and logout. `App.tsx` restores sessions with `/api/auth/me`. Milestone 7 follow-up (`fed8410`) redesigned unauthenticated `/` as a centered `IssueTrack` brand + card with login shown by default and a switch to registration; `src/Auth.css` styles both forms. Registration success and sign-in were manually checked.
@@ -221,10 +247,10 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - **Project membership:** `src/api/projectMembers.ts`, `ProjectMembers.tsx`, and `.css` display a styled member table (name, email, OWNER/MEMBER role). The add-member form is visible only to an owner, while server-side authorization remains authoritative. **8/8 Milestone 6 membership browser checks passed**, including distinct accounts and cross-account access.
 - **Issue assignment:** `IssueAssignment.tsx` loads project members, displays the current assignee, and offers a member/unassigned dropdown with a Save assignment button. It lives inside the properties panel, calls the assignment API, and updates the parent issue state. **9/9 Milestone 6 assignment browser checks passed**, covering persistence, cross-account visibility, reassignment, unassignment, and existing features.
 - **Milestone 10 deletion UI:** `src/api/issues.ts` and `src/api/projects.ts` include CSRF-protected `deleteIssue()` and `deleteProject()` functions that expect 204 with no JSON response body. The issue details Properties panel contains an owner-only Delete issue control, confirmed using project memberships and `/api/auth/me`; successful deletion navigates back to its project. `ProjectDetails.tsx` adds an owner-only Delete project section, then navigates to `/projects` on success. Both use a shared `DeleteConfirmationDialog.tsx` and `.css` built around the native `<dialog>` element. The issue modal provides Cancel/Delete issue; the project modal requires exact project-name entry before enabling Delete project. Both disable submission while busy, surface errors, and allow canceling/Escape outside an active deletion. Backend authorization is authoritative even if the control is hidden client-side.
-- **First-pass visual system:** global `src/index.css`, `AppShell.css`, and per-component styles implement a restrained light background, white cards/tables, slate buttons, blue links, consistent headings and form controls, status pills, and responsive grids. The prior Vite starter theme was removed. No racing-themed logo has been incorporated into the application yet.
-- **Verification:** Milestone 7 frontend build/lint and browser workflows passed; login/registration verified and committed. Milestone 8 drag/drop behavior, optimistic state updates, backend persistence, build, and lint were verified and committed as `84d1fa4`. For Milestone 9, user confirmed **all 10/10 manual browser checks**, covering case-insensitive partial title search, each status/priority filter, assignee/Unassigned, combined filters, List/Board switching, clearing, no-results state, filtered drag/drop with persistence after refresh, and **`npm run build` plus `npm run lint` passing**. No frontend automated tests have been added yet.
+- **First-pass visual system:** global `src/index.css`, `AppShell.css`, and per-component styles implement a restrained light background, white cards/tables, slate buttons, blue links, consistent headings and form controls, status pills, and responsive grids. The prior Vite starter theme was removed. No racing-themed logo had been incorporated as of this historical frontend snapshot; confirm current assets before making further changes.
+- **Verification:** Milestone 7 frontend build/lint and browser workflows passed; login/registration verified and committed. Milestone 8 drag/drop behavior, optimistic state updates, backend persistence, build, and lint were verified and committed as `84d1fa4`. For Milestone 9, user confirmed **all 10/10 manual browser checks**, covering case-insensitive partial title search, each status/priority filter, assignee/Unassigned, combined filters, List/Board switching, clearing, no-results state, filtered drag/drop with persistence after refresh, and **`npm run build` plus `npm run lint` passing**. No frontend automated tests had been recorded at the December 21 snapshot; the later Milestone 11 test/CI status requires reconciliation with the current repository.
 
-**Current limitations:** direct inline issue property editing (the existing explicit Edit form was intentionally retained), richer member controls (removal/invitations/role changes/ownership transfer), message editing/deletion, realtime discussions, notifications, and frontend automated tests remain unimplemented. The assignment form still requires an explicit Save action by deliberate choice. New issue creation currently accepts title/description only and defaults to To do / Medium by design. Board ordering is computed, not manually persisted; keyboard/touch drag accessibility and mobile layout need dedicated verification before 1.0. API error handling can be improved; BrowserRouter production deployment requires SPA fallback routing in addition to the `/api` proxy.
+**Historical scope and limitations:** direct inline issue property editing (the existing explicit Edit form was intentionally retained), richer member controls (removal/invitations/role changes/ownership transfer), message editing/deletion, realtime discussions and notifications were intentionally deferred. The assignment form uses an explicit Save action by design. New issue creation accepts title/description only and defaults to To do / Medium. Board ordering is computed, not manually persisted; verify keyboard/touch drag accessibility and mobile layout before 1.0. API error handling can be improved. Production now uses Caddy with an SPA fallback and `/api/*` reverse proxy; the Pi deployment is accessible locally. Later frontend test/CI status is to be verified from the repository.
 
 ## Milestone 1 — first end-to-end workflow
 
@@ -300,7 +326,7 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - Added `IssueAssignmentService` and `AssignIssueRequest` with `PATCH /api/projects/{projectId}/issues/{issueId}/assignee`, supporting assignment to a project member and clearing to null. Both owners and members can assign at this stage. Existing fields are not modified by this endpoint.
 - Added **10 assignment integration tests** in `IssueAssignmentIntegrationTest`; suite rose from 67 to **77 tests passed** (0 failures/errors) at 20:33 PST on December 20, 2026.
 - Frontend extended `src/api/issues.ts` and added `IssueAssignment.tsx` to individual issue details. User verified **9/9 assignment browser checks**: initial display, member selector, assignment, immediate updates, refresh persistence, cross-account visibility, reassignment, unassignment, and editing/discussion regression.
-- **Committed to `main` as `778e114` — `Implement project membership and issue assignments`.** The latest specifically documented backend test run is 77 passed on December 20; no later `clean verify` result is asserted here.
+- **Committed to `main` as `778e114` — `Implement project membership and issue assignments`.** At that milestone checkpoint, the backend suite had 77 passing tests on December 20.
 
 ## Milestone 7 — First UI Design Pass (committed as `c2af669`, with auth follow-up `fed8410`)
 
@@ -332,33 +358,108 @@ Java entities and Spring Data repositories exist for `User`, `Project`, `Project
 - **User confirmed all 10/10 functional verification checks passed:** title search with partial/case-insensitive matching; status filtering; priority filtering; assignee including Unassigned; combining filters; switching List/Board; clearing filters; no-results message; drag/drop while filters are active with persisted status after refresh; and frontend `npm run build` and `npm run lint`.
 - **No backend changes or migrations.** Backend test baseline remains the previous **86 passing tests** from Milestone 8 (December 21). New frontend automated tests remain part of Milestone 11. **Committed to `main` as `1a5fdc7` — `Implement issue filtering and search`.**
 
-## Milestone 10 — Issue and Project Deletion (implemented; pending final checks and commit)
+## Milestone 10 — Issue and Project Deletion (implemented; historical verification record)
 
 - The scope was intentionally narrowed: retain the existing Edit issue form and Save assignment button. Add permanent deletion of issues and projects, restricted to project `OWNER`.
 - Backend added transactional `IssueDeletionService` and `ProjectDeletionService`, repository bulk deletes for dependent messages/issues/memberships, and DELETE endpoints returning 204. Existing schema and user records are preserved. Authorization: MEMBER 403, nonmember 404. Owner-only permissions apply server-side.
 - Added **8 issue deletion** and **8 project deletion** integration tests. Full backend suite passed **102 tests, 0 failures/errors**, at 19:51 PST on December 21, 2026.
 - Frontend added CSRF-protected `deleteIssue` and `deleteProject` API functions, owner-only controls on IssueDetails and ProjectDetails, and shared `DeleteConfirmationDialog` using a native modal. Issues require a basic destructive-action confirmation; projects require typing the exact project name. Successful deletion navigates back to the project or `/projects`, respectively.
-- User confirmed issue deletion works and redirects; the new custom issue dialog looks and works well. User subsequently reported the project-deletion interface looks good. **Final M10 `npm run build`, `npm run lint`, and deletion/sidebar-refresh regression checks need explicit confirmation before milestone commit.**
-- **No Milestone 10 Git commit reported yet.**
+- User confirmed issue deletion works and redirects; the new custom issue dialog looks and works well. User subsequently reported the project-deletion interface looks good. **At the December 21 handoff, the final M10 build/lint and deletion/sidebar-refresh regression evidence had not yet been captured.** Check the later Git/CI history for these results; do not return to M10 development merely because the historical note is incomplete.
+- The exact later Milestone 10 commit hash is not present in the supplied record. Reconcile from Git history; the project has since progressed to deployment.
 
-## Roadmap to IssueTrack 1.0
+## Milestone 11 — Frontend Testing and CI (historical reconciliation)
 
-1. **Close Milestone 10:** confirm frontend build/lint and project deletion refresh behavior, replace this handoff document, inspect/stage changes, and commit. Do not assert a hash until reported.
-2. **Milestone 11 — Frontend Testing and CI:** meaningful automated UI tests for critical workflows, plus GitHub Actions for backend tests, frontend build, and lint.
-3. **Milestone 12 — Deployment and Official 1.0 MVP Release:** production configuration/security, deployable instance, README/architecture/screenshots, release verification, and tag `v1.0.0`. This is the planned endpoint of primary IssueTrack development; enhancements afterward are optional.
+- Planned scope: meaningful automated frontend tests for critical workflows and GitHub Actions checks for backend tests, frontend build and lint.
+- The project has advanced to Milestone 12 with an application deployed to the Pi. The supplied historical file does not document the exact Milestone 11 commit, workflow runs, or frontend automated test results. Inspect current Git history, workflows and test files to reconcile the record rather than assuming completion or absence.
+- Release principle confirmed for Milestone 12: CI validates changes, but production releases are intentionally approved and pulled by the Raspberry Pi. Normal pushes should not automatically deploy production; no inbound SSH is required for the planned release mechanism.
 
-Avoid configurable workflow engines, notifications, complex automations, sprints and integrations prematurely. Keep project-membership checks alongside features, not as an afterthought.
+## Milestone 12 — Deployment and Official 1.0 MVP Release (in progress)
+
+### Production deployment — local operation verified
+
+- IssueTrack was deployed to the Raspberry Pi `homelab` on December 22, 2026, using Docker Compose and ARM64-compatible images. The Compose project is `issuetrack-prod`.
+- PostgreSQL 17 (`issuetrack-prod-db-1`), Spring Boot (`issuetrack-prod-backend-1`) and the Caddy-served React frontend (`issuetrack-prod-frontend-1`) were all observed running on December 23. PostgreSQL reported healthy.
+- All three containers use `restart: unless-stopped`; automatic startup and local browser accessibility were verified. The application is not accessible while the Pi is powered off.
+- Only Caddy publishes a host port: `8088:80`. PostgreSQL (5432) and the backend (8080) are Docker-internal, not published on host ports. Current Caddy configuration serves the SPA from `/srv`, proxies `/api/*` to `backend:8080`, and falls back to `index.html` for client-side routes.
+- Production PostgreSQL uses a bind mount `/mnt/ssd/issuetrack/postgres` with `create_host_path: false`, plus a read-only `.ssd-mounted` marker bind for the SSD safeguard. The host's `.env` and `compose.prod.yaml` were observed with owner-only file permissions.
+- SSH via `homelab.local` worked, but the Pi's DHCP-assigned IPv4 address changed from 192.168.4.28 to 192.168.4.31. The latest observed local browser address was `http://192.168.4.31:8088`; verify the current address with `hostname -I` **on the Pi** when necessary. SCP using the direct IPv4 address worked when hostname-based SCP stalled. A router DHCP reservation is optional but advisable for reliable LAN access.
+- Use `sudo docker ps` on the Pi for service status. The SSH user lacks direct Docker socket privileges; sudo is intentionally used instead of widening Docker group access.
+- The existing deployed instance is private to the local network. The new backend hardening changes below are verified in development, but their production redeployment and public exposure have not yet been confirmed.
+
+### PostgreSQL backup and recovery — implemented and tested December 23, 2026
+
+- Created a native PostgreSQL custom-format compressed archive using `pg_dump -Fc`. Initial backup was approximately 17 KB; current storage usage is negligible.
+- Successfully restored the initial dump into an isolated PostgreSQL 17 container (`issuetrack-restore-test`, `--network none`, no published ports, separate temporary storage). All six tables and their ownership restored without errors. Production remained unchanged; the temporary container was stopped after verification.
+- Restored and production row counts matched: users 1, projects 1, issues 1, issue_messages 0, project_memberships 1, flyway_schema_history 6. This was an archive restoration and row-count sanity check, not a full simulated production outage.
+- Installed the root-managed backup script `/usr/local/sbin/issuetrack-backup`. It performs a compressed dump, verifies archive listing readability with `pg_restore --list`, atomically moves a successful temporary archive into place, and retains the four newest **weekly** backups only. Manual backups are separate and are not automatically pruned.
+- Scheduled backups are stored in `/var/backups/issuetrack` with restricted permissions (directory 700, files 600). The initial manual archive was stored in `~/issuetrack-backups`. The latter resides on the Pi's SD-card root filesystem, which had about 50 GB available during setup. Local backups on a separate physical device within the Pi are helpful but do not replace off-device copies.
+- Installed `issuetrack-backup.service` and `issuetrack-backup.timer` in `/etc/systemd/system`. The service waits for the database container health check (up to 120 seconds) before dumping. The timer runs Sunday at 03:00 Pi local time, `Persistent=true` to catch missed schedules following downtime. This catches up missed timer events, not necessarily failed backup attempts.
+- The script ran successfully when invoked directly and through the systemd service. Timer listing showed the next scheduled execution Sunday, December 27, 2026 at 03:00 PST. At this checkpoint, the first automatic timer-triggered execution had not yet occurred.
+- Copied the original successfully restored backup to the Windows development machine at `%USERPROFILE%\IssueTrack-Backups\issuetrack-2026-12-23_185550.dump` via SCP. Its SHA-256 hash matched the Pi's original exactly. Off-device copying is currently manual; repeat occasionally and before important releases. Never commit backup archives or real user data.
+
+#### Backup operations (Pi)
+
+```bash
+# Manual backup before a production release or migration
+sudo /usr/local/sbin/issuetrack-backup
+
+# Scheduled backup status and recent logs
+sudo systemctl list-timers --all issuetrack-backup.timer
+sudo journalctl -u issuetrack-backup.service -n 15 --no-pager
+
+# List backup archives (root-managed storage)
+sudo ls -lh /var/backups/issuetrack
+```
+
+For a recovery rehearsal, start a **separate** PostgreSQL 17 container with the same application database/role names (`issuetrack`), a fresh temporary password, no exposed ports and `--network none`. Wait for readiness, restore the selected archive with `pg_restore --exit-on-error -U issuetrack -d issuetrack`, verify tables, row counts and application-level expectations, and stop the temporary container. Root-managed archive files must be read with appropriate permissions. Never restore a dump directly into the active production database while the application is accepting writes. A real recovery requires an explicit maintenance/rollback plan, protection of existing data, and final application verification.
+
+### Security review and completed development changes — December 23, 2026
+
+- Reviewed `SecurityConfig`, `PasswordConfig`, `UserRegistrationService`, `RegistrationController`, `RegistrationRequest`, `DatabaseUserDetailsService`, `CsrfController` and the frontend authentication API. Password hashing with Spring Security's delegating BCrypt encoder, validation, credential retrieval, DTO response and same-origin session/CSRF design were found sound for the existing architecture.
+- Reviewed `ProjectController`, `ProjectQueryService`, `ProjectMembershipRepository`, and `ProjectDeletionService`. Project identity comes from Spring Security; retrieval queries require matching membership; project deletion verifies the OWNER role before destructive operations. Previous milestone integration tests cover additional project/issue membership, association, role, authentication and CSRF boundaries. The user chose not to repeat a file-by-file review of every service; final production regression verification remains required. This is a scoped review, not an assertion of exhaustive penetration testing or absence of vulnerabilities.
+- Preserved the deliberate registration CSRF exemption after evaluating the unauthenticated JSON registration flow. Prioritized automated authentication attempts and account creation rather than rewriting working security code.
+- Added explicit session security to `application.properties`: `server.servlet.session.cookie.http-only=true`, `server.servlet.session.cookie.same-site=lax`, `server.servlet.session.timeout=30m`, `server.servlet.session.tracking-modes=cookie`.
+- Added `application-prod.properties` with `server.servlet.session.cookie.secure=true`. The `prod` profile must be activated at HTTPS cutover (plan to set `SPRING_PROFILES_ACTIVE: prod` in the production backend environment). It is not active on the existing plain-HTTP Pi deployment. Verify actual browser cookie attributes and login/logout behavior through HTTPS.
+- Implemented and tested authentication rate limiting using Bucket4j and Caffeine, as detailed in the backend features/test sections. Default limits are 5 per-account login attempts per 5 minutes (greedy refill), 30 global login attempts per minute, and 5 global registrations per 5 minutes. The filter can be configured; production should keep it enabled. Existing general integration tests disable quotas while dedicated tests enable them.
+- New rate-limiting tests: 6/6 passed, 0 failures/errors; full backend `clean verify`: BUILD SUCCESS, December 23, 19:56 PST. No new total suite count was supplied.
+- Changes are local and await commit/deployment verification. Existing production remains private; the new cookie/rate-limit behavior has not yet been verified on the Pi.
+
+### Remaining security and deployment work
+
+1. **Immediate:** verify the revised handoff file preserves history, inspect `git status --short` / diffs and commit the security changes deliberately. A separate one-line `compose.prod.yaml` change was already present before security work; inspect it separately rather than accidentally bundling it into an authentication commit. Do not stage `.env` or backups.
+2. Verify the current PostgreSQL account privileges. The Compose configuration uses `issuetrack` for both initial database setup and application access; the official image normally initializes `POSTGRES_USER` as a superuser. Verify the actual existing role before changing it. Plan a minimally privileged application role and preserve Flyway migration capability, backup access, and rollback/recovery. Do not change the production database blindly.
+3. Review the remaining public-facing basics: secret handling and Git ignore rules, dependency/security scan and safe errors, reasonable request/resource limits and static frontend headers as appropriate. Decide whether any additional password policy is warranted; the existing minimum 12 and BCrypt byte limit remain implemented. Do not introduce enterprise security infrastructure simply for the portfolio.
+4. Verify the Caddy/Tailscale Funnel proxy boundary and original client IP handling before relying on per-client rate limits. Current limits protect authentication endpoints but are not general DDoS protection. Review the public CSRF endpoint's/session-creation behavior as part of the ingress limits.
+5. Configure Tailscale Funnel and HTTPS only after the required security changes are ready. Consider publishing the frontend host port on loopback only (rather than all LAN interfaces) so direct plain-HTTP access cannot bypass the public HTTPS boundary. Keep the database and backend ports unpublished. Confirm HTTPS termination/forwarded headers and activate the `prod` profile at cutover; test Secure, HttpOnly, SameSite session cookies, login/logout, CSRF, account/project isolation, 429 behavior and normal workflows through the actual deployment.
+6. Establish an explicitly approved, pull-based release workflow: CI validates each push; a release is manually approved; the Pi pulls the approved version; normal pushes do not deploy automatically; no inbound SSH is needed. Take a manual backup before database-affecting releases and document rollback. Verify current CI/frontend tests from the repository.
+7. Finish production verification, README/setup instructions, architecture and screenshots, backup/recovery documentation and monitoring/log review. Tag and publish `v1.0.0` when the application is functional, appropriately hardened and accessible. This is the official endpoint of primary IssueTrack development.
+
+### Release readiness checklist
+
+- [x] Deploy application to Raspberry Pi and verify local accessibility.
+- [x] Verify Docker restart policies and persistent service startup.
+- [x] Implement and test PostgreSQL backup and isolated restoration; verify an off-device copy.
+- [x] Review core authentication, password storage, CSRF and representative authorization boundaries.
+- [x] Implement explicit session settings and authentication rate limiting in development; pass the six dedicated tests and full backend regression build.
+- [ ] Review and commit the local changes; redeploy the hardened version.
+- [ ] Complete database privilege, secret, dependency, and network/proxy checks.
+- [ ] Configure public HTTPS through Tailscale Funnel and activate the production cookie policy.
+- [ ] Establish manually approved pull-based production releases and recovery/rollback steps.
+- [ ] Verify scheduled backup execution, complete final end-to-end production tests and documentation.
+- [ ] Publish the official `v1.0.0` MVP release.
+
+Avoid configurable workflow engines, notifications, complex automations, sprints and integrations prematurely. Keep project-membership checks alongside features, not as an afterthought; prioritize a polished, appropriately secured release instead of feature expansion.
 
 ## Working style and decisions
 
-- Learn by doing, with focused explanations of architectural choices; proceed in small verified steps.
+- Learn by doing, with focused explanations of architectural choices; proceed in small verified steps. Inspect actual files and current behavior before proposing changes; do not assume missing configuration means missing framework protections.
 - Complete each new feature end to end (DB → API → security/tests → React → manual verification) rather than accumulating large backend-only batches.
 - Keep controller, service, repository, and frontend API/component responsibilities separate.
 - Let Spring Security identify authenticated users; use IssueTrack project membership logic for project-level authorization.
 - Prefer meaningful integration tests over testing every trivial class/configuration method.
-- Keep commits clean after working features; update this file at **major milestones** rather than every small change.
+- Keep commits clean after working features; update this file at **major milestones** rather than every small change. Preserve historical sections when updating current status. Use VS Code for editing files and targeted console commands for tests, Git and remote operations.
 - Preserve working functionality before investing in final aesthetics.
 
 ## Handoff instruction for future chats
 
-Read this file **and inspect relevant current source files** before planning changes. If the repository is unavailable to ChatGPT, ask for current code or files as needed rather than assuming this status document is automatically synchronized with subsequent work.
+Read this file **and inspect relevant current source files** before planning changes. If the repository is unavailable to ChatGPT, ask for current code or files as needed rather than assuming this status document is automatically synchronized with subsequent work. The current active stage is Milestone 12; the local deployment exists and backup recovery has been verified. Resume with the remaining security/release tasks, not early feature milestones. Confirm actual commit IDs, current working-tree state, test counts and production version before reporting them.
