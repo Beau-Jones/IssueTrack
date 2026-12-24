@@ -23,7 +23,7 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    
+
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U issuetrack -d issuetrack"]
       interval: 5s
