@@ -36,6 +36,7 @@ services:
       context: ./issuetrack-backend
     restart: unless-stopped
     environment:
+      SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/issuetrack
       SPRING_DATASOURCE_USERNAME: issuetrack_app
       ISSUETRACK_DB_PASSWORD: ${ISSUETRACK_APP_DB_PASSWORD:?Application database password is required}
