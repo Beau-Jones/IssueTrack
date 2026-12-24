@@ -8,6 +8,7 @@ services:
       POSTGRES_DB: issuetrack
       POSTGRES_USER: issuetrack
       POSTGRES_PASSWORD: ${ISSUETRACK_DB_PASSWORD:?Database password is required}
+      SPRING_PROFILES_ACTIVE: prod
 
     volumes:
       - type: bind
@@ -47,6 +48,6 @@ services:
       context: ./issuetrack-frontend
     restart: unless-stopped
     ports:
-      - "8088:80"
+      - "127.0.0.1:8088:80"
     depends_on:
       - backend
